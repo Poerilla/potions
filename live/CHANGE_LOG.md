@@ -1429,3 +1429,24 @@ Not regenerated:
 - Legacy full-day-volume v2b loaders are explicitly disallowed for causal
   family validation unless input was already causally reduced to one contract
   per session with a manifest. Focused tests: `8 passed`.
+
+### 2026-12-17 - Fixed V2B full-history winners and MYM timing correction
+
+- Added `live/v2b_full_history_winners.py` and Cursor skill
+  `potions-v2b-full-history-winners` for resumable full-local-history plain and
+  frozen sizing-winner validation, OR-normal variants, matched/shift nulls,
+  exact 1m stress, yearly rows, ledgers, compact reports, and recovery.
+- Extended NQ's causal pre-open-selected tape through 2026-11-13 from two
+  non-overlapping hashed Databento sources. Other complete coverage ends:
+  ES/MES 2026-11-23, YM 2026-05-06, MYM 2026-03-06.
+- Frozen prior-opposed winners survive full history: NQ `S_3_1_3` N/S `14.29`,
+  ES `S_0_5_0` `10.33`, MES `S_0_5_0` `7.38`, YM `S_0_5_0` `21.06`, MYM
+  `S_5_0_0` `11.58`. Every eligible legacy slice is positive.
+- Refresh is positive for ES/MES, negative for NQ, negative and thin for YM,
+  and unavailable for MYM. OR-normal lowers N/S in all five winners and no
+  matched/shift null survives BH. Plain V2B fails broadly. All 15 preregistered
+  combined gates fail; no strategy/filter promotion was made.
+- Corrected the fixed replay's MYM gate from `completed_hour` to `left_label`
+  plus the loader's one-hour availability shift. Withdrew the earlier fixed
+  MYM `S_0_5_0` row and marked its two broker-ledger rows failed. Added a
+  mapping regression test; focused suite `33 passed`.

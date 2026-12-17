@@ -60,8 +60,20 @@ TRIALS = {
 ST_PATHS = {
     "nq": REPO / "live/state/nq_hourly_st_pmc_sl25_tp75_3r_through_20261114/combined_state",
     "mnq": REPO / "live/state/mnq_hourly_st_pmc_sl25_tp75_3r_through_20261114/combined_state",
+    "es": REPO / "live/state/hourly_st_pmc_sl25_completed_hour/es/states/es_hourly_st_pmc_sl25_tp75_3r",
+    "mes": REPO / "live/state/hourly_st_pmc_sl25_completed_hour/mes/states/mes_hourly_st_pmc_sl25_tp75_3r",
     "ym": REPO / "live/state/hourly_st_pmc_sl25_completed_hour/ym/states/ym_hourly_st_pmc_sl25_tp75_3r",
     "mym": REPO / "live/state/hourly_st_pmc_strategyplugin_variants_cross_market/mym/combined_state",
+}
+ST_SIGNAL_STAMPS = {
+    "nq": "completed_hour",
+    "mnq": "completed_hour",
+    "es": "completed_hour",
+    "mes": "completed_hour",
+    "ym": "completed_hour",
+    # This banked MYM tape is hour-left-labelled. The loader adds one hour so
+    # the resting order becomes visible only after its source hour completes.
+    "mym": "left_label",
 }
 
 
@@ -79,7 +91,9 @@ def dense_with_close(frame: pd.DataFrame, session: date) -> pd.DataFrame:
     return pd.concat([dense, close_bar]).sort_index() if not close_bar.empty else dense
 
 
-def complete_sessions(gby: Mapping[date, pd.DataFrame]) -> List[date]:
+def complete_sessions(
+    gby: Mapping[date, pd.DataFrame], *, start: date = COMMON_START
+) -> List[date]:
     out = []
     for session, frame in sorted(gby.items()):
         observed = frame[
@@ -88,17 +102,26 @@ def complete_sessions(gby: Mapping[date, pd.DataFrame]) -> List[date]:
             )
         ].index.nunique()
         has_close = any(ts.date() == session and ts.time() == time(16, 0) for ts in frame.index)
-        if session >= COMMON_START and observed >= 390 and has_close:
+        if session >= start and observed >= 390 and has_close:
             out.append(session)
     return out
 
 
-def replay_plain(market: str, book: str, gby: Mapping[date, pd.DataFrame], sessions: Sequence[date]) -> Path:
+def replay_plain(
+    market: str,
+    book: str,
+    gby: Mapping[date, pd.DataFrame],
+    sessions: Sequence[date],
+    *,
+    output_root: Path = OUT,
+    source_path: Path | None = None,
+    strategy_tag: str = "fixed",
+) -> Path:
     entry, tp1, tp2, full_tp1_policy = BOOKS[book]
     instrument = MARKETS[market].instrument
     tick = float(DEFAULT_TICK_SIZE[instrument])
-    strategy_id = "%s_v2b_fixed_plain_%s" % (market, book.lower())
-    root = OUT / "states" / strategy_id
+    strategy_id = "%s_v2b_%s_plain_%s" % (market, strategy_tag, book.lower())
+    root = output_root / "states" / strategy_id
     if root.exists():
         shutil.rmtree(root)
     store = FlatFileStore(root, defer_table_writes=True)
@@ -157,7 +180,7 @@ def replay_plain(market: str, book: str, gby: Mapping[date, pd.DataFrame], sessi
                 close=float(row["close"]),
                 volume=float(row.get("volume", 0.0)),
                 complete=True,
-                source=str(tape_path(market)),
+                source=str(source_path or tape_path(market)),
             )
             engine.process_bar(bar)
             audit_bars.append(AuditBar(stamp, bar.open, bar.high, bar.low, bar.close))
@@ -176,22 +199,30 @@ def replay_plain(market: str, book: str, gby: Mapping[date, pd.DataFrame], sessi
     return root
 
 
-def replay_prior(market: str, book: str) -> Path:
+def replay_prior(
+    market: str,
+    book: str,
+    *,
+    output_root: Path = OUT,
+    source_path: Path | None = None,
+    start: date = COMMON_START,
+    strategy_tag: str = "fixed",
+) -> Path:
     gate = ST_PATHS[market]
-    hub = OUT / "prior_runs" / (market + "_" + book.lower())
+    hub = output_root / "prior_runs" / (market + "_" + book.lower())
     result = replay_prior_opposed(
         output_root=hub,
         force=True,
         market=market,
         st_fills_path=gate / "fills.csv",
         st_orders_path=gate / "orders.csv",
-        st_signal_stamp="completed_hour",
-        start=date(2021, 3, 4),
-        dbn_path=tape_path(market),
+        st_signal_stamp=ST_SIGNAL_STAMPS[market],
+        start=start,
+        dbn_path=source_path or tape_path(market),
         daily_path=MARKETS[market].daily_path,
         gate_mode="resting_limit",
         book=book,
-        strategy_id_override="%s_v2b_fixed_prior_opposed_%s" % (market, book.lower()),
+        strategy_id_override="%s_v2b_%s_prior_opposed_%s" % (market, strategy_tag, book.lower()),
     )
     return result.state_root
 

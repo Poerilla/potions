@@ -691,6 +691,20 @@ Read: the complement satellite adds ~44% net on ~24% more stress and *raises* ne
 
   Cross-market INDEX: [`../../live/state/v2b_prior_opposed_resting_limit_cross_market/INDEX.md`](../../live/state/v2b_prior_opposed_resting_limit_cross_market/INDEX.md). Lookahead re-review (NQ): [`../../live/state/nq_v2b_prior_opposed_causal_proxies/resting_limit/LOOKAHEAD_REVIEW.md`](../../live/state/nq_v2b_prior_opposed_causal_proxies/resting_limit/LOOKAHEAD_REVIEW.md) — **SOLID** for minute-by-minute execution.
 
+  **2026-12-17 fixed full-history sizing-winner check.** The frozen raw
+  best-N/S books, not a new resweep, remain positive over every locally
+  available causal minute history: NQ `S_3_1_3` **$2.427M / -$169.9k / 14.29
+  N/S**, ES `S_0_5_0` **$717.4k / -$69.4k / 10.33**, MES `S_0_5_0`
+  **$54.9k / -$7.4k / 7.38**, YM `S_0_5_0` **$715.9k / -$34.0k / 21.06**,
+  and corrected MYM `S_5_0_0` **$33.0k / -$2.9k / 11.58**. Every eligible
+  pre-2021 winner slice is positive. Refresh is mixed: ES/MES positive (59
+  trades each), NQ negative (63), YM negative/thin (7), and MYM unavailable.
+  The inherited `or_norm` filter lowers winner N/S in **5/5**, with no BH-safe
+  matched/shift null; do not attach it to these books. Plain V2B is negative in
+  9/10 full rows; NQ TP2 is weakly positive but negative in both legacy and
+  refresh. All 15 combined gates fail, so this is historical survival evidence,
+  not a promotion. Hub: [`../../live/state/v2b_full_history_winners/SUMMARY.md`](../../live/state/v2b_full_history_winners/SUMMARY.md).
+
   **NQ long-history raw rerun (2026-06-17).** After restoring the long NQ 1m DBN, the strict delayed-arming NQ replay was rerun separately from **2010-06-06** using `nq/raw/glbx-mdp3-20100606-20260616.ohlcv-1m.dbn.zst`. The supporting daily regime file and hourly ST+PMC gate tape currently end in early March 2026, so this is effectively a **2010-06-06 -> 2026-03-06** validated-window run even though the raw DBN extends to 2026-06-16. Result: **877 campaigns / 4,385 units**, **$1,713,277.50 net**, **-$53,172 closed DD**, **-$53,847 intrabar stress DD**, **64.77% win**, **2.427 PF**, **31.82 Net/Stress**, **877 / 877 prior-opposite entries**, **0 causal violations**. Compared with the banked 2021-start row, the added pre-2021 section contributes **525 campaigns** and **$528,692.50 net** without deepening full-window closed or intrabar stress DD. Output: [`../../live/state/nq_v2b_prior_opposed_stpmc_full_history_raw/INDEX.md`](../../live/state/nq_v2b_prior_opposed_stpmc_full_history_raw/INDEX.md). Read: this long-history tape still uses the **legacy hourly fill-stamp** gate; re-run with resting-limit before treating full-history Net/Stress as promotion truth.
 
   **2026-08-18 Heikin Ashi overlay + NQ 5m large-candle 3R (research curiosity, not promote).** Causal 5m HA at prior-opposed entry: NQ HA-with-prior-trend n=105 WR **71.4%** / avg **$4.4k** vs HA-with-fade n=327 WR 64.2% / avg $2.7k — lift exists but does not beat the live HP bucket (OR-norm). YM prefers HA-with-fade. After PO exit, a 3R that *follows the next 5m candle* in ST-continuation vs fade-again is **WR 18–22%** (≤ fair 3R). Separate NQ RTH 5m large-range study: follow p90 candle close, SL at open, TP 3R — raw p90 WR **25.6%** (fair ~25%); ATR-normalized p90 WR **29.2%** / PF **1.07**. Charts: [`../../live/state/nq_5m_large_candle/charts/INDEX.md`](../../live/state/nq_5m_large_candle/charts/INDEX.md). Hubs: [`prior_opposed_ha`](../../live/state/prior_opposed_ha/SUMMARY.md), [`nq_5m_large_candle`](../../live/state/nq_5m_large_candle/SUMMARY.md).

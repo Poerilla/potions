@@ -62,9 +62,12 @@ Every state must contain:
 Prior-opposed cases additionally require:
 
 - `gate_mode=resting_limit`
-- `st_signal_stamp=completed_hour`
+- completed-hour availability: use `st_signal_stamp=completed_hour` for a
+  completed-hour source, or `left_label` only when the loader explicitly adds
+  one hour to a genuinely left-labelled source (the banked MYM exception)
 - prerequisite event timestamp strictly before v2b entry timestamp
-- completed-hour ST+PMC source state, not a left-labeled 1h-only row
+- a documented source-label convention; never pass a left-labelled row as
+  `completed_hour`, because that arms it one hour early
 
 If any item is missing, label the row `BLOCKED` or `FAIL`, not provisional pass.
 
@@ -210,6 +213,10 @@ alpha. Hub: [`live/state/mnq_v2b_plain_or_width_filter/`](../../../live/state/mn
 - All 14 preregistered promotion gates fail because baseline refresh is
   negative or MYM refresh is absent. NQ/MNQ prior-opposed shift BH q is `0.016`,
   while matched-exposure q is `0.067 / 0.076`. Do not promote the filter.
+- Withdraw the published MYM prior-opposed `S_0_5_0` row from causal comparison:
+  its left-labelled gate was mistakenly passed as `completed_hour`, arming the
+  gate one hour early. Plain MYM rows are unaffected. Use the corrected
+  full-history winner workflow for new MYM prior-opposed evidence.
 
 Canonical artifacts:
 [`live/state/v2b_fixed_cross_market_or_width/`](../../../live/state/v2b_fixed_cross_market_or_width/).

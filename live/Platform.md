@@ -248,8 +248,14 @@ For gates driven by higher-timeframe prerequisite strategies (e.g. hourly ST+PMC
 - Left-labeled HTF bar timestamps are **labels**, not wall-clock post times.
 - Gate maps must expose `available_at_ts` at HTF **bar completion** (for left-labeled hours: `live_after_ts + 1h`).
 - When the ST tape itself is **completed-hour causal** (`live_after_ts` already stamped at hour complete via `_replay_hourly_with_1m`), do **not** add a second hour — use `--st-signal-stamp completed_hour` on `nq_v2b_prior_opposed_replay` (availability = `live_after_ts`).
+- When a banked ST tape is genuinely **hour-left-labelled**, use
+  `--st-signal-stamp left_label`; the loader adds one hour before exposing the
+  resting order. Passing that source as `completed_hour` arms the gate one hour
+  early. MYM's banked cross-market state is the current explicit exception;
+  NQ, MNQ, ES, MES, and YM validation states are completed-hour sources.
 - Plugins prefer `available_at_ts` over raw `ts` when matching `event < current_1m_bar`.
-- Left-label / fill-stamp availability is diagnostic only and can arm early relative to true HTF confirmation.
+- Raw left-label or fill-stamp availability without the completion shift is
+  diagnostic only and can arm early relative to true HTF confirmation.
 
 Promotion standard for this family: **resting-limit hour-complete** (`gate_mode=resting_limit`). Lookahead re-review on NQ: SOLID for minute-by-minute execution. Cross-market outputs: `live/state/v2b_prior_opposed_resting_limit_cross_market/`.
 
@@ -359,6 +365,7 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 | V2B family state validator | [`live/v2b_family_validation.py`](v2b_family_validation.py) |
 | Causal pre-open futures tape builder | [`live/causal_preopen_futures_tape.py`](causal_preopen_futures_tape.py) |
 | Fixed V2B cross-market/OR-width batch | [`live/v2b_fixed_cross_market_or_width.py`](v2b_fixed_cross_market_or_width.py) |
+| Fixed V2B full-history books/winners | [`live/v2b_full_history_winners.py`](v2b_full_history_winners.py) |
 
 ---
 
@@ -422,6 +429,15 @@ pre-open all-contract tape selection and a memory-safe cross-market batch with
 `--analyze-only` / `--finalize-only` recovery. The 14-book run has zero early
 entries, causality violations, or engine errors; implementation promotion does
 not override the separately failed economic refresh gates.
+
+**2026-12-17 (v0.4.4):** Added the resumable full-local-history V2B runner for
+plain `S_1_0_0` / `S_0_1_0` and frozen prior-opposed sizing winners. The
+15-book extension has zero early entries, causality violations, or engine
+errors. All five unfiltered winners remain positive over full local history,
+but the inherited OR-normal filter lowers winner N/S in all five and no null
+survives BH. Refresh is positive only for ES/MES, negative for NQ, too thin for
+YM, and absent for MYM. The MYM gate convention is now locked to left-label
+plus one-hour availability; the earlier fixed-batch MYM prior row is withdrawn.
 
 **2026-11-25:** Added fail-safe, point-in-time `v2b_scaleout`
 `session_sizing_overrides` and replay `max_contracts` wiring for the isolated

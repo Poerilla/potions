@@ -282,3 +282,19 @@ def test_resting_limit_available_at_hour_complete(tmp_path: Path):
         path, "nq_hourly_st_pmc_sl25_tp75_3r", available_at_hour_complete=False
     )
     assert left["2021-03-04"][0]["ts"] == "2021-03-04T09:00:00-05:00"
+
+
+def test_fixed_v2b_market_stamp_conventions():
+    from potions.live.v2b_fixed_cross_market_or_width import ST_SIGNAL_STAMPS
+
+    assert ST_SIGNAL_STAMPS["mym"] == "left_label"
+    assert {
+        market: ST_SIGNAL_STAMPS[market]
+        for market in ("nq", "mnq", "es", "mes", "ym")
+    } == {
+        "nq": "completed_hour",
+        "mnq": "completed_hour",
+        "es": "completed_hour",
+        "mes": "completed_hour",
+        "ym": "completed_hour",
+    }

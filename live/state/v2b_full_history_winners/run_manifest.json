@@ -1,0 +1,25 @@
+{
+  "banked_start": "2021-03-04",
+  "books": 15,
+  "completed_at": "2026-12-17T04:52:46.380571Z",
+  "cutoff": "2026-03-06",
+  "invariants_clean": true,
+  "markets": [
+    "nq",
+    "es",
+    "mes",
+    "ym",
+    "mym"
+  ],
+  "plugin_version": "v2-fixed",
+  "refresh_min_trades": 20,
+  "rows": 120,
+  "selector": "preopen",
+  "winner_books": {
+    "es": "S_0_5_0",
+    "mes": "S_0_5_0",
+    "mym": "S_5_0_0",
+    "nq": "S_3_1_3",
+    "ym": "S_0_5_0"
+  }
+}

@@ -18,6 +18,7 @@ Location: `.cursor/skills/<name>/SKILL.md` (auto-discovered; no `disable-model-i
 | [potions-causality-audit](potions-causality-audit/SKILL.md) | Causality / lookahead / AUDIT_TRACKER |
 | [potions-instrument-deep-check](potions-instrument-deep-check/SKILL.md) | Yearly robustness and causal condition deep-checks |
 | [potions-v2b-family-validator](potions-v2b-family-validator/SKILL.md) | Fixed plain/prior-opposed V2B cross-market validation, causal pre-open tapes, OR-width nulls, and refresh gates |
+| [potions-v2b-full-history-winners](potions-v2b-full-history-winners/SKILL.md) | Full local causal-history plain books and frozen prior-opposed sizing winners, filters, nulls, and recovery |
 | [potions-futures-intraday-hp-sizeup](potions-futures-intraday-hp-sizeup/SKILL.md) | Futures conditional size-up/null studies |
 | [potions-rare-sma150-sizeup](potions-rare-sma150-sizeup/SKILL.md) | MNQ/NQ rare prior-session SMA150 model and paper size-up overlay |
 | [potions-tracker-docs](potions-tracker-docs/SKILL.md) | STRATEGY_TRACKER, CHANGE_LOG, PROGRESS, Platform sync |

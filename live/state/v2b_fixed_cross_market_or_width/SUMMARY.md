@@ -4,6 +4,12 @@ Canonical semantics: pre-open contract selection, complete 390-minute sessions p
 
 The inherited filter takes only the middle third of the completed OR width's trailing 60-session percentile (`min_periods=20`).
 
+> **Correction (2026-12-16):** withdraw the MYM prior-opposed `S_0_5_0`
+> row below. Its banked ST source is hour-left-labelled, but this batch passed
+> it as `completed_hour`, exposing the resting gate one hour early. Plain MYM
+> and every non-MYM row are unaffected. The full-history winner workflow uses
+> `left_label` and the loader's required +1h availability shift.
+
 | Market | Family | Book | Base trades | Base net | Base stress | Base N/S | Norm trades | Norm net | Norm stress | Norm N/S | Post base | Post norm | Matched/shift q | Decision |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | ES | plain | `S_0_1_0` | 2261 | $-39,804 | $-75,064 | -0.53 | 697 | $+4,523 | $-24,421 | 0.19 | $-20,956 | $-14,492 | 0.604 / 0.650 | **FAIL** |
@@ -13,7 +19,7 @@ The inherited filter takes only the middle third of the completed OR width's tra
 | MNQ | prior_opposed | `S_1_1_3` | 495 | $+120,672 | $-16,262 | 7.42 | 131 | $+58,010 | $-3,790 | 15.31 | $-6,986 | $+1,389 | 0.076 / 0.016 | **FAIL** |
 | MYM | plain | `S_0_1_0` | 1868 | $-2,714 | $-6,891 | -0.39 | 579 | $-907 | $-2,338 | -0.39 | $+0 | $+0 | 0.604 / 0.726 | **FAIL** |
 | MYM | plain | `S_1_0_0` | 1758 | $-5,457 | $-8,186 | -0.67 | 542 | $-1,968 | $-3,160 | -0.62 | $+0 | $+0 | 0.677 / 0.726 | **FAIL** |
-| MYM | prior_opposed | `S_0_5_0` | 435 | $+30,626 | $-3,639 | 8.42 | 111 | $+7,529 | $-2,035 | 3.70 | $+0 | $+0 | 0.604 / 0.719 | **FAIL** |
+| MYM | prior_opposed | `S_0_5_0` | 435 | $+30,626 | $-3,639 | 8.42 | 111 | $+7,529 | $-2,035 | 3.70 | $+0 | $+0 | 0.604 / 0.719 | **INVALID / WITHDRAWN** |
 | NQ | plain | `S_0_1_0` | 1998 | $+200,928 | $-49,132 | 4.09 | 579 | $+143,599 | $-24,190 | 5.94 | $-16,100 | $+9,094 | 0.098 / 0.107 | **FAIL** |
 | NQ | plain | `S_1_0_0` | 1874 | $+61,404 | $-49,626 | 1.24 | 546 | $+63,126 | $-27,250 | 2.32 | $-33,434 | $+4,460 | 0.283 / 0.311 | **FAIL** |
 | NQ | prior_opposed | `S_1_1_3` | 449 | $+1,285,792 | $-111,494 | 11.53 | 123 | $+564,558 | $-35,201 | 16.04 | $-34,348 | $+24,660 | 0.067 / 0.016 | **FAIL** |
@@ -34,7 +40,10 @@ The inherited filter takes only the middle third of the completed OR width's tra
 - Source tails differ: ES/MES/MNQ end 2026-11-24; NQ ends 2026-06-16; YM ends 2026-05-06; MYM ends 2026-03-08. Cross-market dollar totals are therefore not equal-horizon comparisons, and MYM has no traded post-cutoff refresh.
 - Contract selection uses only volume from the prior Globex open through 09:29:59 ET. Current-session RTH volume is never used.
 - The filter is known at 09:45 from the completed 15-minute OR and trailing prior sessions; it excludes the whole campaign before any eligible post-09:45 entry.
-- All 14 states have zero fills at/before `live_after_ts`, zero causality-violation rows, and zero engine errors.
+- Mechanical state guards show zero fills at/before each supplied
+  `live_after_ts`, zero causality-violation rows, and zero engine errors. That
+  does not rescue the MYM prior row because its supplied availability timestamp
+  was itself one hour early.
 - Verification: 24 focused V2B/broker tests passed; modules compile and the Cursor validator skill passes `quick_validate.py`.
 
 ## Decision

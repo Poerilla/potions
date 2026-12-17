@@ -1,0 +1,16 @@
+market,family,book,state_root,st_signal_stamp,early_entries,causality_violations,engine_errors
+nq,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/nq_v2b_full_history_plain_s_1_0_0,,0,0,0
+nq,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/nq_v2b_full_history_plain_s_0_1_0,,0,0,0
+nq,prior_opposed,S_3_1_3,/home/tester/hsm/potions/live/state/v2b_full_history_winners/prior_runs/nq_s_3_1_3/states/nq_v2b_full_history_prior_opposed_s_3_1_3,completed_hour,0,0,0
+es,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/es_v2b_full_history_plain_s_1_0_0,,0,0,0
+es,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/es_v2b_full_history_plain_s_0_1_0,,0,0,0
+es,prior_opposed,S_0_5_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/prior_runs/es_s_0_5_0/states/es_v2b_full_history_prior_opposed_s_0_5_0,completed_hour,0,0,0
+mes,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/mes_v2b_full_history_plain_s_1_0_0,,0,0,0
+mes,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/mes_v2b_full_history_plain_s_0_1_0,,0,0,0
+mes,prior_opposed,S_0_5_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/prior_runs/mes_s_0_5_0/states/mes_v2b_full_history_prior_opposed_s_0_5_0,completed_hour,0,0,0
+ym,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/ym_v2b_full_history_plain_s_1_0_0,,0,0,0
+ym,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/ym_v2b_full_history_plain_s_0_1_0,,0,0,0
+ym,prior_opposed,S_0_5_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/prior_runs/ym_s_0_5_0/states/ym_v2b_full_history_prior_opposed_s_0_5_0,completed_hour,0,0,0
+mym,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/mym_v2b_full_history_plain_s_1_0_0,,0,0,0
+mym,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/states/mym_v2b_full_history_plain_s_0_1_0,,0,0,0
+mym,prior_opposed,S_5_0_0,/home/tester/hsm/potions/live/state/v2b_full_history_winners/prior_runs/mym_s_5_0_0/states/mym_v2b_full_history_prior_opposed_s_5_0_0,left_label,0,0,0

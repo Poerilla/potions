@@ -1,10 +1,22 @@
 {
   "output": "/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/tapes/nq_preopen_rth_1m.csv",
   "prefix": "NQ",
-  "rth_rows": 1585482,
-  "selection_sessions": 4127,
+  "rth_rows": 1627819,
+  "selection_sessions": 4235,
   "selections": "/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/tapes/nq_contract_selections.csv",
   "selector": "preopen_volume_prior_globex_open_through_092959_ny",
-  "source": "/home/tester/hsm/potions/nq/raw/glbx-mdp3-20100606-20260616.ohlcv-1m.dbn.zst",
-  "source_sha256": "7c72c95dfe2e8e69c25ac3e71e509bf1f1e3e30b4fbfe6729dd9f3a66f350fd0"
+  "source": "combined causal outputs from the two ordered sources below",
+  "source_sha256": "not_applicable_combined",
+  "sources": [
+    {
+      "path": "/home/tester/hsm/potions/nq/raw/inbox/GLBX-20261013-QPVLNCH4LE/glbx-mdp3-20100606-20261011.ohlcv-1m.dbn.zst",
+      "sha256": "5306502554c4efdcbb9e16ce7d489f2f1daf73a6ded7006f5301f5ee447e2a28"
+    },
+    {
+      "path": "/home/tester/hsm/potions/nq/raw/inbox/GLBX-20261115-api/glbx-mdp3-20261012-20261115.ohlcv-1m.dbn.zst",
+      "sha256": "753a9c08bc53bea62dc3496757f72bca8589a4ca464336db446065ca67f368f9"
+    }
+  ],
+  "output_sha256": "3f3d3fe3b7c8075b3536fbbebd89e0d726e6149d23f1df7601881f3cead9498f",
+  "selections_sha256": "c0874ba7c93231f718dbc9c81694368715e6529169fcea4fce0a52ac83faf56f"
 }
