@@ -1,0 +1,15 @@
+market,family,book,state_root,early_entries,causality_violations,engine_errors
+nq,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/nq_v2b_fixed_plain_s_1_0_0,0,0,0
+nq,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/nq_v2b_fixed_plain_s_0_1_0,0,0,0
+nq,prior_opposed,S_1_1_3,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/prior_runs/nq_s_1_1_3/states/nq_v2b_fixed_prior_opposed_s_1_1_3,0,0,0
+es,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/es_v2b_fixed_plain_s_1_0_0,0,0,0
+es,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/es_v2b_fixed_plain_s_0_1_0,0,0,0
+mes,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/mes_v2b_fixed_plain_s_1_0_0,0,0,0
+mes,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/mes_v2b_fixed_plain_s_0_1_0,0,0,0
+ym,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/ym_v2b_fixed_plain_s_1_0_0,0,0,0
+ym,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/ym_v2b_fixed_plain_s_0_1_0,0,0,0
+ym,prior_opposed,S_0_5_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/prior_runs/ym_s_0_5_0/states/ym_v2b_fixed_prior_opposed_s_0_5_0,0,0,0
+mym,plain,S_1_0_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/mym_v2b_fixed_plain_s_1_0_0,0,0,0
+mym,plain,S_0_1_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/states/mym_v2b_fixed_plain_s_0_1_0,0,0,0
+mym,prior_opposed,S_0_5_0,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/prior_runs/mym_s_0_5_0/states/mym_v2b_fixed_prior_opposed_s_0_5_0,0,0,0
+mnq,prior_opposed,S_1_1_3,/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/prior_runs/mnq_s_1_1_3/states/mnq_v2b_fixed_prior_opposed_s_1_1_3,0,0,0

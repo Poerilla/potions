@@ -153,6 +153,21 @@ def _resolve_market_economics(symbol: str, metrics: dict) -> Tuple[float, float,
     return float(POINT_VALUES[symbol]), tick, fee, quote
 
 
+def _find_equity_curve(state_root: Path, strategy_id: str) -> Optional[Path]:
+    """Prefer state-root equity; fall back to audit equity under hub/audits/<id>/."""
+    direct = state_root / "equity_curve.csv"
+    if direct.exists():
+        return direct
+    hub = state_root.parent.parent if state_root.parent.name == "states" else state_root.parent
+    for cand in (
+        hub / "audits" / strategy_id / strategy_id / "equity_curve.csv",
+        hub / "audits" / strategy_id / "equity_curve.csv",
+    ):
+        if cand.exists():
+            return cand
+    return None
+
+
 def _resolve_paths(
     state_root: Path,
     output_root: Optional[Path],
@@ -176,7 +191,7 @@ def _resolve_paths(
         label=label or strategy_id,
         fills=state_root / "fills.csv" if (state_root / "fills.csv").exists() else None,
         unit_trades=state_root / "unit_trades.csv" if (state_root / "unit_trades.csv").exists() else None,
-        equity_curve=state_root / "equity_curve.csv" if (state_root / "equity_curve.csv").exists() else None,
+        equity_curve=_find_equity_curve(state_root, strategy_id),
         orders=state_root / "orders.csv" if (state_root / "orders.csv").exists() else None,
         trades_csv=state_root / "trades.csv" if (state_root / "trades.csv").exists() else None,
         metrics=metrics_path if metrics_path.exists() else None,
@@ -322,6 +337,33 @@ def load_campaigns(paths: BookPaths) -> pd.DataFrame:
     raise FileNotFoundError("Need fills.csv or trades.csv under %s" % paths.state_root)
 
 
+def _normalize_equity_usd(eq: pd.DataFrame, paths: BookPaths) -> pd.DataFrame:
+    """Ensure close_equity_usd / intrabar_stress_equity_usd exist (audit curves are points)."""
+    eq = eq.copy()
+    pv = float(paths.point_value)
+
+    def _col_to_usd(preferred: Sequence[str]) -> Optional[pd.Series]:
+        for name in preferred:
+            if name in eq.columns:
+                s = pd.to_numeric(eq[name], errors="coerce").fillna(0.0)
+                if name.endswith("_points") or name in ("realized_points",):
+                    s = s * pv
+                return s
+        return None
+
+    close = _col_to_usd(
+        ("close_equity_usd", "close_equity_points", "realized_points")
+    )
+    if close is not None:
+        eq["close_equity_usd"] = _to_usd(close, paths.quote)
+    stress = _col_to_usd(
+        ("intrabar_stress_equity_usd", "intrabar_stress_points", "close_equity_usd", "close_equity_points")
+    )
+    if stress is not None:
+        eq["intrabar_stress_equity_usd"] = _to_usd(stress, paths.quote)
+    return eq
+
+
 def yearly_from_equity(paths: BookPaths, campaigns: pd.DataFrame) -> pd.DataFrame:
     """Per-year net (from campaigns) + stress from equity curve when present."""
     trade_years = (
@@ -339,16 +381,17 @@ def yearly_from_equity(paths: BookPaths, campaigns: pd.DataFrame) -> pd.DataFram
 
     stress_by_year: Dict[int, float] = {}
     if paths.equity_curve is not None and paths.equity_curve.exists():
-        eq = pd.read_csv(paths.equity_curve)
+        eq = _normalize_equity_usd(pd.read_csv(paths.equity_curve), paths)
         eq["ts"] = pd.to_datetime(eq["ts"], utc=True).dt.tz_convert(NY)
         eq["year"] = eq["ts"].dt.year
-        stress_col = "intrabar_stress_equity_usd"
+        stress_col = "intrabar_stress_equity_usd" if "intrabar_stress_equity_usd" in eq.columns else "close_equity_usd"
         if stress_col not in eq.columns:
-            stress_col = "close_equity_usd"
-        eq[stress_col] = _to_usd(pd.to_numeric(eq[stress_col], errors="coerce").fillna(0.0), paths.quote)
-        for year, g in eq.groupby("year"):
-            # Year-local peak-to-trough on the stress equity path.
-            stress_by_year[int(year)] = abs(max_drawdown(g[stress_col]))
+            for row in trade_years.itertuples(index=False):
+                stress_by_year[int(row.year)] = abs(float(row.closed_dd_usd))
+        else:
+            for year, g in eq.groupby("year"):
+                # Year-local peak-to-trough on the stress equity path.
+                stress_by_year[int(year)] = abs(max_drawdown(g[stress_col]))
     else:
         for row in trade_years.itertuples(index=False):
             stress_by_year[int(row.year)] = abs(float(row.closed_dd_usd))
@@ -593,8 +636,15 @@ def recovery_stats(paths: BookPaths) -> Dict[str, float]:
             "unresolved_recovery_calendar_days": 0.0,
             "bars_in_drawdown_pct": 0.0,
         }
-    eq = pd.read_csv(paths.equity_curve)
+    eq = _normalize_equity_usd(pd.read_csv(paths.equity_curve), paths)
     eq["ts"] = pd.to_datetime(eq["ts"], utc=True).dt.tz_convert(NY)
+    if "close_equity_usd" not in eq.columns:
+        return {
+            "max_recovery_bars": 0.0,
+            "max_recovery_calendar_days": 0.0,
+            "unresolved_recovery_calendar_days": 0.0,
+            "bars_in_drawdown_pct": 0.0,
+        }
     eq["close_equity_usd"] = _to_usd(pd.to_numeric(eq["close_equity_usd"], errors="coerce").fillna(0.0), paths.quote)
     peak = -math.inf
     peak_ts: Optional[pd.Timestamp] = None

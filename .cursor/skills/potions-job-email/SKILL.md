@@ -51,11 +51,13 @@ scripts/arm_completion_watchers.sh   # if present for that hub family
 python -m live.notify_when_done --hub live/state/<slug> --pid <pid>
 ```
 
-## Gmail → agent prompts
+## Related mail skills (not job-completion policy)
 
-Inbound prompts use subject `potions-prompt` or `Re: potions-prompt`
-(`live/gmail_prompt_agent.py`, daemon via `scripts/gmail_prompt_agent_poll.sh`).
-Outbound job mail is separate (Resend / notify).
+Outbound job mail stays Resend / `live.notify_email` (this skill). For other mail paths:
+
+- `potions-resend-mailer` — arbitrary send / `--test` / attachments / hard alarms
+- `potions-gmail-access` — Gmail API OAuth + token health
+- `potions-gmail-agent` — inbound `potions-prompt` / `Re: potions-prompt` poll daemon
 
 ## Related
 

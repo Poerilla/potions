@@ -18,6 +18,7 @@ Hubs:
 | [`live/state/futures_intraday_hp_sizeup_nulls/`](../../../live/state/futures_intraday_hp_sizeup_nulls/) | 1.25× null suite + decisions |
 | [`live/state/futures_intraday_hp_sizeup_nulls_2x/`](../../../live/state/futures_intraday_hp_sizeup_nulls_2x/) | Predeclared Tier A/B @ exact 2× (separate) |
 | [`live/state/futures_intraday_hp_live_plan/`](../../../live/state/futures_intraday_hp_live_plan/) | LIVE_PLAN / DEPLOYMENT_PLAN / compare |
+| [`live/state/rare_prior_session_sma150_retest_prior_opposed_sizeup_experiment/`](../../../live/state/rare_prior_session_sma150_retest_prior_opposed_sizeup_experiment/) | Separate post-hoc MNQ/NQ SMA150 paper experiment; not a canonical HP tier |
 
 ## Environment
 
@@ -52,6 +53,12 @@ python -m live.futures_intraday_hp_nq_or_norm_extreme_size --email
 
 # Add-on: NAS100 NQ-lead prior-opposed (dedicated hub; does not rewrite LIVE_PLAN)
 python -m live.futures_intraday_hp_sizeup_nas100_nq_lead --email
+
+# Separate rare-SMA150 stress-matched paper overlay (heavy full broker replay)
+python -m live.rare_prior_session_sma150_sizeup_experiment
+
+# Refresh charts/report from completed states without replaying
+python -m live.rare_prior_session_sma150_sizeup_experiment --report-only
 ```
 
 Drivers:
@@ -77,6 +84,11 @@ See [`canonical_ns_research/POLICY.md`](../../../live/state/canonical_ns_researc
 Do **not** promote 2×/3×/4× from a 1.25× pass. Rerun the full null suite at the
 intended multiplier (`--predeclared-2x` for Tier A/B @ exact 2× into
 `futures_intraday_hp_sizeup_nulls_2x/`).
+
+The rare-SMA150 q<=0.65 policy is intentionally post-hoc and paper-only. It
+does not modify canonical q<=0.10 or the Tier A/B/C plan. Executable historical
+stress matches are MNQ 16 (3/3/10) and NQ 8 (2/2/4); 100-plus-contract
+frequency equalization is sensitivity-only and must never enter a config.
 
 **NQ OR-norm @2×** is the highest-conviction HP size-up in current research
 (N/S 24.06→36.26, ΔN/S +12.20) but remains **PROVISIONAL / HIGH-PRIORITY
@@ -130,9 +142,49 @@ Until cleared: **at most one prior-opposed HP multiplier across ES/YM/NQ per ses
 6. Full unsorted coupon dump: [`canonical_ns_research/ALL_RESULTS.md`](../../../live/state/canonical_ns_research/ALL_RESULTS.md).
 7. After material runs: `potions-tracker-docs` (tracker / CHANGE_LOG / PROGRESS).
 
+## Equity-style overlays on plain v2b OCO (MNQ/NQ)
+
+Port the equity gap-plan risk overlays (SPY SMA150/200, breadth ≥50%, low-vol)
+as **campaign sit-outs** on plain v2b scaleout books:
+
+| Book | Meaning |
+|------|---------|
+| `S_1_0_0` | 1/0/0 — entry 1, TP1 only (plain) |
+| `S_1_1_3` | 1/1/3 — entry 5, big runner |
+
+```bash
+# Replays S_1_0_0 into live/state/v2b_equity_overlay_hp/s100_replay/ (does not
+# clobber v2b_sizing_sweep/summary.csv), then overlays sit-outs on MNQ+NQ
+# S_1_0_0 + existing S_1_1_3 states.
+python -m live.v2b_equity_overlay_hp --email
+
+# Analysis only if S_1_0_0 states already exist
+python -m live.v2b_equity_overlay_hp --email --skip-replay
+
+# Post-selection robustness on the frozen campaign tape; no broker replay
+python -m live.v2b_equity_overlay_robustness --no-email
+
+# Recompute observed paths, empirical p/q values, timing, hashes, and ledger links
+# from saved artifacts without rerunning permutations
+python -m live.v2b_equity_overlay_robustness_reconcile
+```
+
+Hub: [`live/state/v2b_equity_overlay_hp/`](../../../live/state/v2b_equity_overlay_hp/).
+Objective: ΔN/S vs baseline sit-out. Research only — not a size-up promotion gate.
+
+Known answer (2026-12-08 frozen tape): the original breadth panel is future-dependent
+because membership is selected by full-sample price coverage. The backward-only PIT
+membership / available-price replacement has 0 D-1 violations and positive ΔN/S in
+4/4 books, but matched and shift BH `q <= 0.10` pass in 0/4. NQ `S_1_0_0`
+low-vol fails the matched-exposure null (`p=0.5189`) and is not deployment evidence.
+Historical PIT constituent-price coverage is incomplete (71.4% minimum; 83.8%
+median across feature dates). Full report:
+[`robustness_20261208/ROBUSTNESS.md`](../../../live/state/v2b_equity_overlay_hp/robustness_20261208/ROBUSTNESS.md).
+
 ## Related
 
 - `potions-job-email` — always notify on complete/crash
+- `potions-btc-fear-greed` — crypto F&G timing study (daemon gated)
 - `potions-intraday-condition-profile` — FX/index CFD profile cousin
 - `potions-tracker-docs` — tracker / CHANGE_LOG / PROGRESS after material runs
 - `potions-repo-router` — task routing

@@ -367,6 +367,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Restrict to one symbol (e.g. ES) — skips top-N sleeve dedup",
     )
     ap.add_argument(
+        "--keys",
+        type=str,
+        default="",
+        help="Comma-separated book keys (e.g. mnq_st_pmc_3r,nq_st_pmc_3r) — skips top-N dedup",
+    )
+    ap.add_argument(
         "--out-hub",
         type=str,
         default="",
@@ -381,7 +387,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         hub = REPO / args.out_hub
     hub.mkdir(parents=True, exist_ok=True)
     try:
-        if args.symbol:
+        if args.keys.strip():
+            wanted = {k.strip() for k in args.keys.split(",") if k.strip()}
+            books = [b for b in BOOK_UNIVERSE if b.key in wanted and b.fills.exists()]
+            missing = wanted - {b.key for b in books}
+            if missing:
+                raise RuntimeError("missing fills for keys: %s" % sorted(missing))
+            if not books:
+                raise RuntimeError("no books matched --keys")
+            univ = pd.DataFrame(
+                [
+                    {
+                        "key": b.key,
+                        "symbol": b.symbol,
+                        "family": b.family,
+                        "tracker_ns": b.tracker_ns,
+                        "selected": True,
+                        "viable": True,
+                        "score": b.tracker_ns,
+                        "notes": "keys_filter",
+                    }
+                    for b in books
+                ]
+            )
+            write_selection_artifacts(books, univ, hub)
+        elif args.symbol:
             sym = args.symbol.upper()
             books = [b for b in BOOK_UNIVERSE if b.symbol.upper() == sym and b.fills.exists()]
             if not books:

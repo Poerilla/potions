@@ -13,10 +13,11 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 import pandas as pd
 
 from .engine import Engine
+from .broker import DEFAULT_TICK_SIZE
 from .models import Bar, StrategyInstance, as_row
 from .replay_audit import POINT_VALUES
 from .replay_manifest import write_run_manifest
-from .replay_realism import hardened_replay_engine_kwargs
+from .replay_realism import DEFAULT_SPREAD_MODEL, hardened_replay_engine_kwargs
 from .store import FlatFileStore
 from .v2b_strategy_cross_market_replay import MARKETS, _regime_dates, _rth_bars, load_1m_by_ny_date_any
 from .v2b_strategy_replay import AuditBar, fast_intraday_audit, units_from_v2b_fills
@@ -24,20 +25,48 @@ from .v2b_st_pmc_alignment_study import REPO
 
 
 NY = "America/New_York"
-PRIOR_OPPOSED_MARKETS = ["nq", "mnq", "es", "ym", "mym"]
+PRIOR_OPPOSED_MARKETS = ["nq", "mnq", "es", "mes", "ym", "mym"]
 DEFAULT_ST_STRATEGY_IDS = {
     market: f"{market}_hourly_st_pmc_sl25_tp75_3r" for market in PRIOR_OPPOSED_MARKETS
 }
 
 # Book slug → (entry_qty, tp1_qty, tp2_qty, targeted_runner_qty|None, runner_target_r_mult|None).
 # Runner = entry - tp1 - tp2 (EOD). Naming matches live/v2b_sizing_sweep.py.
+# Lean asia-style attribution grid (pure TP1/TP2/runner + mixes) lives here too so
+# prior-opposed sizing sweeps can call the same replay path.
 BOOK_SPECS: Dict[str, tuple] = {
-    "S_1_1_3": (5, 1, 1, None, None),
+    "S_1_0_0": (1, 1, 0, None, None),  # TP1-only plumbing
+    "S_1_1_0": (2, 1, 1, None, None),
     "S_1_1_1": (3, 1, 1, None, None),
     "S_0_1_1": (2, 0, 1, None, None),
+    "S_5_0_0": (5, 5, 0, None, None),  # pure TP1
+    "S_0_5_0": (5, 0, 5, None, None),  # pure TP2
+    "S_0_0_5": (5, 0, 0, None, None),  # pure runner
+    "S_3_1_1": (5, 3, 1, None, None),
+    "S_1_3_1": (5, 1, 3, None, None),
+    "S_1_1_3": (5, 1, 1, None, None),  # promote / banked runner-heavy
+    "S_0_2_3": (5, 0, 2, None, None),
+    "S_2_0_3": (5, 2, 0, None, None),
+    "S_2_3_0": (5, 2, 3, None, None),
+    "S_3_1_3": (7, 3, 1, None, None),
     "S_1_1_3_plus_1x10R": (6, 1, 1, 1, 10.0),
 }
 SUPPORTED_BOOKS = tuple(BOOK_SPECS.keys())
+
+# Asia-style lean attribution grid used by mnq prior-opposed sizing sweep.
+LEAN_SIZING_BOOKS: tuple = (
+    "S_5_0_0",
+    "S_0_5_0",
+    "S_0_0_5",
+    "S_3_1_1",
+    "S_1_3_1",
+    "S_1_1_3",
+    "S_0_2_3",
+    "S_2_0_3",
+    "S_2_3_0",
+    "S_3_1_3",
+    "S_1_1_1",
+)
 
 
 def default_st_fills_path(market: str) -> Path:
@@ -498,6 +527,10 @@ def run(
     strategy_id_suffix: str = "",
     require_prior_validation: Optional[bool] = None,
     book: str = "S_1_1_3",
+    session_gate_dates: Optional[Sequence[str]] = None,
+    strategy_id_override: Optional[str] = None,
+    session_sizing_overrides: Optional[Mapping[str, Mapping[str, object]]] = None,
+    dip_ladder: bool = False,
 ) -> Result:
     """Replay gated/provisional v2b.
 
@@ -521,10 +554,15 @@ def run(
     if daily_path is not None:
         cfg = replace(cfg, daily_path=daily_path)
     instrument = cfg.instrument
+    tick_size = float(DEFAULT_TICK_SIZE.get(instrument.upper(), 0.25))
     output_root.mkdir(parents=True, exist_ok=True)
     suffix = str(strategy_id_suffix or "")
     book_tag = book
-    if prior_opposite_only:
+    if strategy_id_override:
+        strategy_id = str(strategy_id_override).strip()
+        if not strategy_id:
+            raise ValueError("strategy_id_override cannot be blank")
+    elif prior_opposite_only:
         strategy_id = f"{market}_v2b_prior_opposed_stpmc_only_{book_tag}{suffix}"
     else:
         strategy_id = f"{market}_v2b_provisional_stpmc_{book_tag}{suffix}"
@@ -532,7 +570,20 @@ def run(
     if force and state_root.exists():
         shutil.rmtree(state_root)
     entry_qty, tp1_qty, tp2_qty, targeted_runner_qty, runner_target_r_mult = BOOK_SPECS[book]
-    max_contracts = int(entry_qty)
+    sizing_overrides = {
+        str(session): dict(values)
+        for session, values in (session_sizing_overrides or {}).items()
+    }
+    override_quantities: List[int] = []
+    for session, values in sizing_overrides.items():
+        try:
+            quantity = int(values["entry_qty"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("invalid session sizing entry_qty for %s" % session)
+        if quantity <= 0:
+            raise ValueError("session sizing entry_qty must be positive for %s" % session)
+        override_quantities.append(quantity)
+    max_contracts = max([int(entry_qty)] + override_quantities)
     st_strategy_id = st_strategy_id or DEFAULT_ST_STRATEGY_IDS[market]
     st_fills = st_fills_path or default_st_fills_path(market)
     if not st_fills.exists() and gate_mode not in {"resting_limit", "resting_limit_left_label"}:
@@ -589,6 +640,10 @@ def run(
 
     regime_dates = _regime_dates(cfg, gby, start=start)
     regime_dates = [d for d in regime_dates if _has_full_rth_close(gby.get(d), d)]
+    ungated_regime_days = len(regime_dates)
+    if session_gate_dates is not None:
+        allowed_sessions = {str(value) for value in session_gate_dates}
+        regime_dates = [d for d in regime_dates if d.isoformat() in allowed_sessions]
     regime_dates_iso = [d.isoformat() for d in regime_dates]
 
     strategy_config: Dict[str, Any] = {
@@ -597,12 +652,18 @@ def run(
         "entry_qty": int(entry_qty),
         "tp1_qty": int(tp1_qty),
         "tp2_qty": int(tp2_qty),
-        "tick_size": 0.25,
+        "tick_size": tick_size,
+        "eod_order_type": "market",
         "use_regime_filter": True,
         "start": start.isoformat(),
         "regime_dates": regime_dates_iso,
+        # Fail closed when an external pre-session model gate is supplied.  An
+        # empty date set must never silently revert to the ungated base book.
+        "require_regime_dates": session_gate_dates is not None,
+        "external_session_gate": session_gate_dates is not None,
         "record_levels": False,
         "dynamic_sizing_events": st_events,
+        "session_sizing_overrides": sizing_overrides,
         "prior_opposite_only": bool(prior_opposite_only),
         "gate_mode": mode,
         "book": book,
@@ -611,6 +672,9 @@ def run(
         strategy_config["targeted_runner_qty"] = int(targeted_runner_qty)
     if runner_target_r_mult is not None:
         strategy_config["runner_target_r_mult"] = float(runner_target_r_mult)
+    if dip_ladder:
+        strategy_config["dip_ladder"] = {"enabled": True}
+        max_contracts = max(int(max_contracts), int(entry_qty) * 4)
     if prior_opposite_only:
         strategy_config.update(
             {
@@ -645,13 +709,27 @@ def run(
         store=store,
         persist_bars=False,
         persist_health=False,
-        **hardened_replay_engine_kwargs(slippage_ticks=1.0),
+        **hardened_replay_engine_kwargs(
+            slippage_ticks=1.0,
+            spread_model=replace(DEFAULT_SPREAD_MODEL, tick_size=tick_size),
+        ),
     )
     audit_bars: List[AuditBar] = []
     for idx, day in enumerate(regime_dates, start=1):
         df = _rth_bars(gby.get(day), day)
         if df.empty:
             continue
+        raw_day = gby.get(day)
+        if raw_day is not None and not raw_day.empty:
+            close_bar = raw_day[
+                raw_day.index.map(
+                    lambda ts: ts.date() == day
+                    and ts.hour == 16
+                    and ts.minute == 0
+                )
+            ].sort_index().head(1)
+            if not close_bar.empty:
+                df = pd.concat([df, close_bar]).sort_index()
         for ts, row in df.iterrows():
             ts_s = pd.Timestamp(ts).isoformat()
             bar = Bar(
@@ -737,8 +815,14 @@ def run(
             "prior_opposite_only": prior_opposite_only,
             "invalidate_without_opposite_minutes": invalidate_without_opposite_minutes,
             "entry_live_after_delay_minutes": delay_min if delay_min > 0.0 else None,
+            "external_session_gate": session_gate_dates is not None,
+            "external_session_gate_dates": len(regime_dates_iso)
+            if session_gate_dates is not None
+            else None,
+            "session_sizing_override_dates": len(sizing_overrides),
+            "max_contracts": max_contracts,
         },
-        broker_realism_config={"slippage_ticks": 1.0, "fee_per_unit": 1.50, "directional_adverse_path": True, "spread_model": "default"},
+        broker_realism_config={"slippage_ticks": 1.0, "fee_per_unit": 1.50, "directional_adverse_path": True, "spread_model": "instrument_tick", "tick_size": tick_size, "eod_order_type": "market_next_bar"},
         causality_mode="audit",
         extra={
             "driver": "nq_v2b_prior_opposed_replay",
@@ -747,6 +831,13 @@ def run(
             "touch_unresolved": None if touch_stats is None else touch_stats.unresolved,
             "touch_outside_fill_hour": None if touch_stats is None else touch_stats.outside_fill_hour,
             "entry_live_after_delay_minutes": delay_min if delay_min > 0.0 else None,
+            "ungated_regime_days": ungated_regime_days,
+            "external_session_gate": session_gate_dates is not None,
+            "external_session_gate_dates": len(regime_dates_iso)
+            if session_gate_dates is not None
+            else None,
+            "session_sizing_override_dates": len(sizing_overrides),
+            "max_contracts": max_contracts,
         },
     )
     return result
@@ -910,6 +1001,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument("--no-force", action="store_true")
     parser.add_argument("--email", action="store_true", help="Email completion summary via Resend.")
+    parser.add_argument(
+        "--dip-ladder",
+        action="store_true",
+        help="Rest adds at 1/4 and 1/2 of the initial stop, double each time, and flatten at 3/4.",
+    )
     args = parser.parse_args(argv)
     try:
         start = date.fromisoformat(args.start)
@@ -924,6 +1020,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             output_root = REPO / f"live/state/{args.market}_v2b_prior_opposed_stpmc_{gate_tag}_{args.book}"
         elif args.gate_mode == "resting_limit":
             output_root = REPO / f"live/state/{args.market}_v2b_prior_opposed_stpmc_resting_limit"
+    if args.dip_ladder and args.output_root is None:
+        output_root = REPO / f"live/state/{args.market}_v2b_prior_opposed_dip_ladder"
     try:
         result = run(
             output_root,
@@ -942,6 +1040,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             invalidate_without_opposite_minutes=args.invalidate_without_opposite_minutes,
             entry_live_after_delay_minutes=float(args.entry_live_after_delay_minutes or 0.0),
             book=args.book,
+            dip_ladder=bool(args.dip_ladder),
+            strategy_id_suffix="_dip_ladder" if args.dip_ladder else "",
         )
     except Exception as exc:
         if args.email:
@@ -963,7 +1063,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "",
         "Hub: %s" % output_root,
         "Market: %s" % args.market,
-        "Book: %s" % args.book,
+        "Book: %s%s" % (args.book, " + dip ladder (double at 1/4, double at 1/2, flat at 3/4)" if args.dip_ladder else ""),
         "Gate: %s" % args.gate_mode,
         "Trades: %d" % int(result.trades),
         "Net: $%.2f" % float(result.net_usd),
@@ -979,9 +1079,30 @@ def main(argv: Optional[List[str]] = None) -> int:
         from .notify_email import send_email
 
         send_email(
-            subject="potions: %s prior-opposed %s %s complete (N/S %.2f)"
-            % (args.market, args.book, args.gate_mode, result.net_stress),
+            subject="potions: %s prior-opposed %s%s %s complete (N/S %.2f)"
+            % (
+                args.market,
+                args.book,
+                " dip-ladder" if args.dip_ladder else "",
+                args.gate_mode,
+                result.net_stress,
+            ),
             body="\n".join(email_lines) + "\n",
+        )
+    if args.dip_ladder:
+        from .run_ledger import log_run
+
+        log_run(
+            run_class="broker_like",
+            variant_slug="%s_prior_opposed_dip_ladder" % args.market,
+            instrument=args.market.upper(),
+            hub_path=str(output_root),
+            net_usd=float(result.net_usd),
+            stress_dd_usd=float(result.stress_dd_usd),
+            ns=float(result.net_stress),
+            trades=int(result.trades),
+            notes="broker-like dip ladder on %s %s resting_limit. Research." % (args.market, args.book),
+            meta={"book": args.book, "gate": args.gate_mode, "stance": "research_only"},
         )
     return 0
 

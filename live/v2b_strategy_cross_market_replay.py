@@ -73,13 +73,14 @@ MARKETS: Dict[str, MarketConfig] = {
         "es",
         "ES",
         REPO / "es" / "es_daily.csv",
-        REPO / "es" / "raw" / "glbx-mdp3-20100606-20260425.ohlcv-1m.dbn.zst",
+        # Front CSV: new Databento pulls are DBN v3; py3.8 databento cannot decode them.
+        REPO / "es" / "raw" / "es_front_1m_20100606_20261124.csv",
     ),
     "mes": MarketConfig(
         "mes",
         "MES",
         REPO / "mes" / "mes_daily.csv",
-        REPO / "mes" / "mes_1min_raw.csv",
+        REPO / "mes" / "raw" / "mes_front_1m_20190505_20261124.csv",
     ),
 }
 

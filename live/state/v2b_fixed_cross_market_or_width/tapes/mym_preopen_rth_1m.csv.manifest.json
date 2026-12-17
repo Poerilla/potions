@@ -1,0 +1,10 @@
+{
+  "output": "/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/tapes/mym_preopen_rth_1m.csv",
+  "prefix": "MYM",
+  "rth_rows": 678047,
+  "selection_sessions": 1768,
+  "selections": "/home/tester/hsm/potions/live/state/v2b_fixed_cross_market_or_width/tapes/mym_contract_selections.csv",
+  "selector": "preopen_volume_prior_globex_open_through_092959_ny",
+  "source": "/home/tester/hsm/potions/mym/raw/glbx-mdp3-20100606-20260308.ohlcv-1m (mym).dbn.zst",
+  "source_sha256": "395b6fbc2aedc8349aab2d5b942b098cb71dfecce1489cb955ea7406848a1ff5"
+}

@@ -1,7 +1,7 @@
 # Potions Live Platform — External Scrutiny Reference
 
-**Version:** 0.4.1  
-**Date:** 2026-08-08  
+**Version:** 0.4.3
+**Date:** 2026-12-16
 **Audience:** External quants, developers, allocator diligence reviewers  
 **Scope:** Platform machinery only — not strategy rule definitions. Promotion status, rule-family names, and proprietary signal definitions are intentionally kept in internal research trackers. For validation design see [`live/specs/CAUSAL_VALIDATION_MASTER_SPEC.md`](specs/CAUSAL_VALIDATION_MASTER_SPEC.md). For audit pass/fail see [`data/docs/AUDIT_TRACKER.md`](../data/docs/AUDIT_TRACKER.md).
 
@@ -53,6 +53,18 @@ def dense_rth_1m_bars(df, session_day):
 
 **Causality:** Indicators and plugins must only use bars with `ts <= current_bar.ts`. Replay drivers load history up to session date; no future-day bars in the bar loop.
 
+**Instrument selection:** A replay may not select the current session's futures
+contract using that session's completed volume. Freeze an outright from
+information available at the decision time (`preopen`, `prior_day`,
+`broker_resolved`, or an explicitly fixed contract), and persist the selection
+plus availability timestamp. Continuous/vendor-resolved files still need a
+source manifest describing how their daily contract was chosen.
+
+**Session completeness:** Dense bars may fill isolated missing minutes inside a
+declared session, but may not extend a genuinely early close or truncated data
+tail into a synthetic full session. Validation manifests record the required
+minute count and excluded dates.
+
 **Timezone:** Session logic uses `America/New_York`. Stored timestamps are ISO with offset.
 
 ---
@@ -92,6 +104,29 @@ Plugins implement bar-close callbacks and emit `OrderIntent` objects (side, type
 
 **`v2b_scaleout` sit-out filters (2026-08-11):** optional `skip_entry_months` (NY calendar) and shadow rolling WR/PF gate (`shadow_roll_window`, `shadow_min_wr`, `shadow_min_pf`, `shadow_campaigns_path` / seed). The rolling window must advance on **unfiltered** campaign nets (see `live/asia_range_shadow.py`) — taken-only books freeze after the first PF dip. Research uses the full offline tape as the shadow book; live demos seed from research and append EOD nets (taken = live unit_trades; sit-out = unfiltered candle-sim on stored 1m so the gate cannot freeze). First **50** campaigns are roll-gate warmup unless the shadow book is pre-seeded. `session_gate_decision` exposes skip/take + reason + shadow WR/PF for live-parity rows (`campaign_parity.csv`). Used by USDJPY Asia-range London demos; funded-sleeve checklist in hub `VALIDATION_GATES.md` (driver also scrapes promoted fills/orders for OCO/exposure path-aware logs and OANDA margin snapshot — weekly post-process, not retune). Filter timing nulls live in hub `FILTER_NULLS.md` (risk-throttle stance).
 
+**`v2b_scaleout` causal session sizing (2026-11-25):** optional
+`session_sizing_overrides` maps a NY session date to `entry_qty`, `tp1_qty`,
+`tp2_qty`, and required `available_at_ts`. The strategy applies it only after
+ordinary entry gates pass and only when the sizing row is already available.
+Missing, future, non-positive, or over-allocated rows fail safe to base sizing;
+they never bypass `prior_opposite_only`. Entry-gate feature snapshots retain
+the sizing availability metadata and use the latest prerequisite timestamp.
+Replay drivers must raise `StrategyInstance.max_contracts` to the largest
+declared override. Current use is the separate rare-SMA150 paper experiment,
+not a production default.
+
+**`v2b_scaleout` fixed OCO/state contract (2026-12-16):** Initial long and
+short OCO orders share one campaign id but retain separate
+`sizing_by_direction` rows; arming one side may not overwrite the sibling's
+TP allocation. A full-position TP1 fill always closes the trade record,
+increments the leg, cancels campaign orders, and then follows the explicit
+`full_tp1_policy`: `reverse` or `stop_after_tp1`. End-of-day replay callbacks
+submit a market order after the completed 15:59 bar and require a later broker
+pass (the canonical futures replay supplies the actual 16:00 bar). The legacy
+same-completed-bar `market_close` path is opt-in compatibility behavior, not a
+causal validation default. Regression coverage:
+`live/tests/test_v2b_fixed_oco_state.py`.
+
 **Tier-1 plugin classes (validation focus):**
 
 | Plugin class | Bar frequency | Validation focus |
@@ -117,12 +152,11 @@ if order.live_after_ts and not _ts_after(bar.ts, order.live_after_ts):
 
 ### Stop-first OCO ambiguity
 
-Active orders sorted so **stops evaluate before limits** within the same bar — pessimistic for protective exits:
+Active orders sorted so **stops evaluate before ordinary limits** within the same bar — pessimistic for protective exits. A scale-in limit whose `bracket_role` starts with `dip_add` is filled **before** the stop on that bar, because the stop price is beyond the add and the path has to trade the add to reach it. Market orders stay first. Books that do not rest a `dip_add` keep the previous stop-then-limit order.
 
 ```python
-return sorted(snapshot, key=lambda oid: (
-    _FILL_PRIORITY.get(self._orders_cache[oid].order_type, 9), ...
-))
+# market=0, dip_add=1, then stop before limit (rank = 2 + _FILL_PRIORITY)
+self._fill_sort_key(oid)
 ```
 
 ### Gap-through stops
@@ -176,6 +210,27 @@ Strategy-local containment around the flat-file OANDA demos (`live/demo/oanda_da
 - **Plugin gates** — prerequisite event maps must list required same-session events before arming.
 - **`FeatureSnapshot` rows** — opt-in Tier-1 plugins persist the feature facts used at decision time with `event_ts`, `available_at_ts`, and `current_bar_ts`.
 - **`CausalityGuard`** — validates `event_ts <= available_at_ts <= current_bar_ts`; in `strict` mode it blocks new non-reduce orders on violation while allowing protective reduce-only exits.
+
+### Rolling normalization and filter availability (2026-12-16)
+
+- Regime ranks, percentiles, quantiles, z-scores, ATR-normalized widths, and
+  similar gates must be computed from a backward-only rolling or expanding
+  window with an explicit warm-up. Full-sample thresholds are research-only.
+- A completed opening range is available only after its final constituent bar.
+  For a 09:30-09:45 range on left-labeled 1m bars, the 09:44 bar is the
+  confirming label, wall-clock availability is 09:45, and fills must occur on
+  a later broker pass than the confirming bar.
+- Persist the raw value, normalized value/bucket, lookback, warm-up state,
+  `event_ts`, and `available_at_ts`. Human-facing labels must match the
+  implementation. A rolling percentile must not be described as ATR
+  normalization merely because both are scale-aware.
+- Session filters are evaluated before any entry in that session. Research may
+  filter saved fills only when the strategy is session-isolated and the result
+  is rebuilt on the original intrabar MTM bar path; otherwise rerun Engine.
+- A filter is not alpha merely because full-sample N/S rises. Require a frozen
+  refresh/holdout, matched-exposure null, timing/shift null, and FDR correction.
+  If it reduces losses but the refresh remains negative, classify it as a risk
+  throttle or sit-out lead, not a promoted strategy.
 
 Current Tier-1 emitters: selected intraday, hourly, higher-timeframe breakout, and trend-following plugins. Regenerated replay states now include `feature_snapshots.csv` and header-only `causality_violations.csv` when no violations occurred.
 
@@ -300,6 +355,10 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 | Causal graph | [`live/specs/CAUSAL_GRAPH.md`](specs/CAUSAL_GRAPH.md) |
 | Audit tracker | [`data/docs/AUDIT_TRACKER.md`](../data/docs/AUDIT_TRACKER.md) |
 | Execution scrutiny | internal execution-scrutiny output folder |
+| Strategy build preflight | Cursor skill `potions-strategy-build-preflight` |
+| V2B family state validator | [`live/v2b_family_validation.py`](v2b_family_validation.py) |
+| Causal pre-open futures tape builder | [`live/causal_preopen_futures_tape.py`](causal_preopen_futures_tape.py) |
+| Fixed V2B cross-market/OR-width batch | [`live/v2b_fixed_cross_market_or_width.py`](v2b_fixed_cross_market_or_width.py) |
 
 ---
 
@@ -316,6 +375,9 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 | Stratified bucket definition | `stratified_fine_buckets` documented | AUDIT_TRACKER FD5 | Spec coarse buckets not yet run | FD5 |
 | Peer benchmark | Suppress if NA | `peer_comparison_table.csv` | No sourced peer data | P5 |
 | Market-specific validation gap | Exclude until source restored | internal output index | Missing null row for one market | Parity table |
+| Future-dependent contract roll | Freeze pre-open/prior-day/broker-resolved contract and persist manifest | family replay manifest + `contract_selections.csv` | Historical continuous files may hide vendor roll rules | CO8 |
+| Full-sample normalized filters | Backward-only windows, warm-up, frozen refresh, matched/shift nulls | condition profile + family validator | Regime drift can leave a strong historical filter negative in refresh | CO9 |
+| Feature label/code drift | Report code formula, clock, window, and bucket edges beside display label | `run_manifest.json`, `feature_snapshots.csv` | Legacy artifacts may retain stale labels | CO9 |
 
 ---
 
@@ -323,11 +385,17 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 
 **New StrategyPlugin**
 
-1. Add class under `live/strategies/`, register in `registry.py`.
-2. Emit intents with `live_after_ts` = confirming bar timestamp.
-3. Add broker-like row to `broker_like_replays.py` or dedicated driver.
-4. Log DSR ledger row **before** reviewing results.
-5. Update this doc §5 table and `CAUSAL_GRAPH.md` falsification row if Tier-1.
+1. Complete Cursor skill `potions-strategy-build-preflight`: fixed rule/book,
+   source and contract-selection policy, event dependency timeline, state
+   transitions, execution assumptions, refresh split, and falsification tests.
+2. Add class under `live/strategies/`, register in `registry.py`.
+3. Emit intents with `live_after_ts` = confirming bar timestamp and persist
+   decision features with availability timestamps.
+4. Add broker-like row to `broker_like_replays.py` or dedicated driver.
+5. Log DSR ledger row **before** reviewing results.
+6. Validate baseline first. Any filter/size-up is a separately predeclared
+   overlay with matched-exposure and timing nulls plus a frozen refresh.
+7. Update this doc §5 table and `CAUSAL_GRAPH.md` falsification row if Tier-1.
 
 **New null family**
 
@@ -341,6 +409,24 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 ## Maintenance
 
 Any change to fill semantics, causality guards, or reported metrics **must update this file** in the same PR as code/tests.
+
+**2026-12-16:** Added causal futures-contract selection, session-completeness,
+rolling-normalization/filter availability, label/code parity, refresh/null/FDR
+requirements, and mandatory strategy-build preflight. These controls follow the
+reusable V2B family validation and OR-width filter audit; they apply to every
+new strategy family, not only opening-range systems.
+
+**2026-12-16 (v0.4.3):** Canonicalized fixed V2B direction-specific OCO sizing,
+full-position TP1 state transitions, and next-pass EOD market execution. Added
+pre-open all-contract tape selection and a memory-safe cross-market batch with
+`--analyze-only` / `--finalize-only` recovery. The 14-book run has zero early
+entries, causality violations, or engine errors; implementation promotion does
+not override the separately failed economic refresh gates.
+
+**2026-11-25:** Added fail-safe, point-in-time `v2b_scaleout`
+`session_sizing_overrides` and replay `max_contracts` wiring for the isolated
+rare prior-session SMA150 paper experiment (§5). Canonical sizing and FDR
+policy are unchanged.
 
 **2026-10-01:** USDJPY Monday OR practice `-005` orders research book qty ×
 100,000 OANDA units. `week_sitout_after_pts` is scaled by the same factor

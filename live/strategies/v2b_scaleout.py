@@ -64,6 +64,16 @@ class V2BScaleoutStrategy(StrategyPlugin):
             "prior_opposite_entry_qty": None,
             "prior_opposite_tp1_qty": None,
             "prior_opposite_tp2_qty": None,
+            # Optional causal per-session sizing overlay. Each value must carry
+            # entry/tp quantities plus an available_at_ts no later than arm time.
+            # Missing, future, or malformed rows fail safe to the normal book.
+            "session_sizing_overrides": {},
+            # A TP1 can flatten TP1-only books. Finalize strategy state before
+            # either arming the opposite leg or ending the campaign.
+            "full_tp1_policy": "reverse",  # reverse | stop_after_tp1
+            # Causal default: an order created by the completed 15:59 callback
+            # becomes live for the next broker pass instead of that old close.
+            "eod_order_type": "market",  # market | market_close (legacy replay)
             # Same-session ST+PMC same-side gate (continuation / prior-aligned).
             "prior_aligned_only": False,
             # After entry, flatten if no opposite ST event by this many minutes
@@ -186,6 +196,32 @@ class V2BScaleoutStrategy(StrategyPlugin):
             self._commit_state(state)
             return StrategyActions(orders, [], [], [], [])
 
+        if role in {"add", "dip_add_1", "dip_add_2"}:
+            entry_qty = int(trade.get("entry_qty") or fill.quantity or 1)
+            trade["dip_add_qty"] = int(trade.get("dip_add_qty") or 0) + int(fill.quantity)
+            orders = self._dip_target_orders(fill.trade_id, str(trade.get("direction") or ""), state, int(fill.quantity), entry_qty)
+            cancels: List[CancelIntent] = []
+            if trade.get("tp1_hit"):
+                cancels = self._cancel_open_roles(context, fill.trade_id, {"runner_stop"})
+                orders.extend(self._dip_runner_stop(fill.trade_id, str(trade.get("direction") or ""), state))
+            self._commit_state(state)
+            return StrategyActions(orders, cancels, [], [], [])
+
+        if role in {"dip_tp1", "dip_tp2", "dip_runner_tp"}:
+            trade["dip_add_qty"] = max(0, int(trade.get("dip_add_qty") or 0) - int(fill.quantity))
+            self._commit_state(state)
+            if context.position_quantity == 0:
+                trade["status"] = "closed"
+                trade["exit_ts"] = fill.ts
+                state["current_leg_open"] = False
+                state["active_trade_id"] = ""
+                state["active_direction"] = ""
+                cancels = self._cancel_reduce_orders(context, fill.trade_id)
+                cancels.extend(self._cancel_open_roles(context, fill.trade_id, {"dip_add_1", "dip_add_2"}))
+                self._commit_state(state)
+                return StrategyActions([], cancels, [], [], [])
+            return StrategyActions.empty()
+
         if role == "tp1":
             trade["tp1_hit"] = True
             cancels = self._cancel_open_roles(context, fill.trade_id, {"wide_stop", "tp2"})
@@ -195,6 +231,30 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 # Rebuild TP2 behind the runner stop so same-bar ambiguity is
                 # pessimistic: runner stop is checked before TP2.
                 orders.extend(self._runner_exit_orders(fill.trade_id, direction, state))
+            else:
+                trade["status"] = "closed"
+                trade["exit_ts"] = fill.ts
+                state["current_leg_open"] = False
+                state["legs_done"] = int(state.get("legs_done", 0)) + 1
+                state["last_exit_ts"] = fill.ts
+                state["last_exit_direction"] = str(
+                    trade.get("direction") or state.get("active_direction") or ""
+                )
+                state["active_trade_id"] = ""
+                state["active_direction"] = ""
+                cancels.extend(self._cancel_reduce_orders(context, fill.trade_id))
+                cancels.extend(
+                    self._cancel_open_roles(
+                        context, fill.trade_id, {"dip_add_1", "dip_add_2"}
+                    )
+                )
+                policy = str(self.config.get("full_tp1_policy") or "reverse")
+                if policy == "reverse":
+                    orders.extend(self._maybe_arm_next_leg(fill.ts, state, context))
+                elif policy == "stop_after_tp1":
+                    orders.extend(self._finish_campaign(fill.ts, state, context))
+                else:
+                    raise ValueError("unknown full_tp1_policy %r" % policy)
             self._commit_state(state)
             return StrategyActions(orders, cancels, [], [], [])
 
@@ -209,6 +269,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 state["active_trade_id"] = ""
                 state["active_direction"] = ""
                 cancels = self._cancel_reduce_orders(context, fill.trade_id)
+                cancels.extend(self._cancel_open_roles(context, fill.trade_id, {"dip_add_1", "dip_add_2"}))
                 orders = self._maybe_arm_next_leg(fill.ts, state, context)
                 self._commit_state(state)
                 return StrategyActions(orders, cancels, [], [], [])
@@ -239,7 +300,14 @@ class V2BScaleoutStrategy(StrategyPlugin):
         if t >= self._time("eod_cutoff"):
             cancels.extend(self._cancel_all_open(context))
             if context.position_quantity != 0:
-                orders.append(self._close_all(context, bar.ts, "eod_close", order_type="market_close"))
+                order_type = str(self.config.get("eod_order_type") or "market")
+                if order_type not in {"market", "market_close"}:
+                    raise ValueError("unknown eod_order_type %r" % order_type)
+                orders.append(
+                    self._close_all(
+                        context, bar.ts, "eod_close", order_type=order_type
+                    )
+                )
             state["done"] = True
             state["phase"] = "eod"
             self._commit_state(state)
@@ -825,27 +893,29 @@ class V2BScaleoutStrategy(StrategyPlugin):
             return []
         trade_id = self._new_trade_id(state)
         oco = "%s_entry_oco" % trade_id if len(filtered) > 1 else ""
+        trade = {
+            "direction": "",
+            "status": "armed",
+            "range_high": range_high,
+            "range_low": range_low,
+            "range_value": range_high - range_low,
+            "sizing_by_direction": {},
+        }
+        state["trades"][trade_id] = trade
         out: List[OrderIntent] = []
         for direction in filtered:
             sizing = self._sizing_for_entry(ts, direction)
             if sizing is None:
                 continue
-            state["trades"][trade_id] = {
-                "direction": direction,
-                "status": "armed",
-                "range_high": range_high,
-                "range_low": range_low,
-                "range_value": range_high - range_low,
-                "sizing_by_direction": {
-                    direction: {
-                        "entry_qty": int(sizing["entry_qty"]),
-                        "tp1_qty": int(sizing["tp1_qty"]),
-                        "tp2_qty": int(sizing["tp2_qty"]),
-                    }
-                },
+            trade["sizing_by_direction"][direction] = {
+                "entry_qty": int(sizing["entry_qty"]),
+                "tp1_qty": int(sizing["tp1_qty"]),
+                "tp2_qty": int(sizing["tp2_qty"]),
             }
             out.append(self._entry_order(trade_id, direction, ts, range_high, range_low, oco, int(sizing["entry_qty"])))
             armed.add(direction)
+        if not out:
+            state["trades"].pop(trade_id, None)
         state["entry_armed"] = sorted(armed)
         return out
 
@@ -904,19 +974,27 @@ class V2BScaleoutStrategy(StrategyPlugin):
             prior_opp = self._prior_opposite_event_for_entry(ts, direction)
             prior_aligned = self._prior_aligned_event_for_entry(ts, direction)
             prior_event = prior_opp or prior_aligned
+            session_sizing = self._session_sizing_metadata(ts)
             sizing = self._sizing_for_entry(ts, direction)
             open_ok = self._open_alignment_ok(session, direction, price)
             pmc_ok = self._pmc_fade_ok(session, direction, price)
             allowed = direction not in armed and sizing is not None and open_ok and pmc_ok
-            event_ts = str(prior_event.get("ts")) if prior_event else ts
+            prerequisite_times = []
+            if prior_event:
+                prerequisite_times.append(
+                    _parse_dt(str(prior_event.get("available_at_ts") or prior_event.get("ts")))
+                )
+            if session_sizing:
+                prerequisite_times.append(_parse_dt(str(session_sizing["available_at_ts"])))
+            event_ts = max(prerequisite_times).isoformat() if prerequisite_times else ts
             out.append(
                 feature_snapshot(
                     self.instance,
                     "v2b_entry_gate",
                     ts,
                     event_ts=event_ts,
-                    available_at_ts=event_ts if prior_event else ts,
-                    source="v2b_scaleout.dynamic_sizing_events" if prior_event else "v2b_scaleout.opening_range",
+                    available_at_ts=event_ts,
+                    source="v2b_scaleout.entry_prerequisites",
                     value_ref="%s:%s" % (direction, "allowed" if allowed else "blocked"),
                     metadata={
                         "direction": direction,
@@ -927,6 +1005,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
                         "has_prior_aligned_event": prior_aligned is not None,
                         "prior_event": prior_event or {},
                         "sizing": sizing or {},
+                        "session_sizing_override": session_sizing or {},
                         "range_high": range_high,
                         "range_low": range_low,
                         "open_alignment_ok": open_ok,
@@ -1016,7 +1095,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
         if not events:
             if prior_opp_only or prior_aligned_only:
                 return None
-            return base
+            return self._session_sizing_override(ts) or base
         has_prior_opposite = self._prior_opposite_event_for_entry(ts, direction) is not None
         has_prior_aligned = self._prior_aligned_event_for_entry(ts, direction) is not None
         if prior_opp_only and not has_prior_opposite:
@@ -1024,12 +1103,52 @@ class V2BScaleoutStrategy(StrategyPlugin):
         if prior_aligned_only and not has_prior_aligned:
             return None
         if has_prior_opposite and self.config.get("prior_opposite_entry_qty") is not None:
-            return {
+            base = {
                 "entry_qty": int(self.config.get("prior_opposite_entry_qty")),
                 "tp1_qty": int(self.config.get("prior_opposite_tp1_qty")),
                 "tp2_qty": int(self.config.get("prior_opposite_tp2_qty")),
             }
-        return base
+        return self._session_sizing_override(ts) or base
+
+    def _session_sizing_override(self, ts: str) -> Optional[Dict[str, int]]:
+        session = _parse_dt(ts).date().isoformat()
+        raw = (self.config.get("session_sizing_overrides") or {}).get(session)
+        if not isinstance(raw, dict):
+            return None
+        available_at = str(raw.get("available_at_ts") or "").strip()
+        if not available_at:
+            return None
+        try:
+            if _parse_dt(available_at) > _parse_dt(ts):
+                return None
+            entry_qty = int(raw.get("entry_qty"))
+            tp1_qty = int(raw.get("tp1_qty"))
+            tp2_qty = int(raw.get("tp2_qty"))
+        except (TypeError, ValueError):
+            return None
+        if entry_qty <= 0 or tp1_qty < 0 or tp2_qty < 0:
+            return None
+        if tp1_qty + tp2_qty > entry_qty:
+            return None
+        return {
+            "entry_qty": entry_qty,
+            "tp1_qty": tp1_qty,
+            "tp2_qty": tp2_qty,
+        }
+
+    def _session_sizing_metadata(self, ts: str) -> Optional[Dict[str, Any]]:
+        session = _parse_dt(ts).date().isoformat()
+        raw = (self.config.get("session_sizing_overrides") or {}).get(session)
+        sizing = self._session_sizing_override(ts)
+        if sizing is None or not isinstance(raw, dict):
+            return None
+        return {
+            **sizing,
+            "available_at_ts": str(raw.get("available_at_ts")),
+            "feature_session_date": str(raw.get("feature_session_date") or ""),
+            "feature": str(raw.get("feature") or ""),
+            "policy": str(raw.get("policy") or ""),
+        }
 
     def _has_prior_opposite_event(self, ts: str, direction: str) -> bool:
         return self._prior_opposite_event_for_entry(ts, direction) is not None
@@ -1062,15 +1181,142 @@ class V2BScaleoutStrategy(StrategyPlugin):
     def _prior_aligned_event_for_entry(self, ts: str, direction: str) -> Optional[Dict[str, Any]]:
         return self._prior_event_for_entry(ts, direction, same_side=True)
 
+    def _dip_enabled(self) -> bool:
+        raw = self.config.get("dip_ladder") or {}
+        return bool(raw.get("enabled"))
+
+    def _round_tick(self, px: float) -> float:
+        tick = float(self.config.get("tick_size") or 0.25)
+        if tick <= 0:
+            return float(px)
+        return round(float(px) / tick) * tick
+
+    def _dip_prices(self, direction: str, entry: float, init_sl: float) -> Optional[Dict[str, float]]:
+        if not self._dip_enabled() or entry <= 0:
+            return None
+        side = 1.0 if direction == "Long" else -1.0
+        risk = side * (float(entry) - float(init_sl))
+        if risk <= 0:
+            return None
+
+        def px(frac: float) -> float:
+            return self._round_tick(float(entry) - side * frac * risk)
+
+        return {"add1": px(0.25), "add2": px(0.50), "kill": px(0.75)}
+
+    def _dip_add_intent(self, trade_id: str, entry_side: str, qty: int, price: float, role: str, expiry: str) -> OrderIntent:
+        return OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=trade_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=entry_side,
+            order_type="limit",
+            quantity=int(qty),
+            limit_price=float(price),
+            reason="add",
+            requires_verification=False,
+            reduce_only=False,
+            bracket_role=role,
+            expires_after_ts=expiry,
+        )
+
+    def _dip_target_orders(self, trade_id: str, direction: str, state: Dict[str, Any], add_qty: int, entry_qty: int) -> List[OrderIntent]:
+        if entry_qty <= 0 or add_qty <= 0:
+            return []
+        mult = int(add_qty) // int(entry_qty)
+        if mult <= 0:
+            return []
+        params = self._params(direction, state)
+        if params is None:
+            return []
+        trade = self._trade(trade_id, state)
+        tp1_qty, tp2_qty, runner_qty = self._unit_quantities(trade)
+        exit_side = "sell" if direction == "Long" else "buy"
+        expiry = _session_expiry(str(state.get("session_date", "")))
+        out: List[OrderIntent] = []
+
+        def limit(qty: int, price: float, reason: str, role: str) -> None:
+            if qty <= 0 or price is None:
+                return
+            out.append(
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=exit_side,
+                    order_type="limit",
+                    quantity=int(qty),
+                    limit_price=float(price),
+                    reason=reason,
+                    requires_verification=False,
+                    reduce_only=True,
+                    bracket_role=role,
+                    expires_after_ts=expiry,
+                )
+            )
+
+        if not trade.get("tp1_hit"):
+            limit(tp1_qty * mult, params["tp1"], "dip_tp1", "dip_tp1")
+        limit(tp2_qty * mult, params["tp2"], "dip_tp2", "dip_tp2")
+        runner_tp = _to_float(params.get("runner_tp"))
+        targeted_raw = trade.get("targeted_runner_qty", self.config.get("targeted_runner_qty"))
+        if runner_qty > 0 and runner_tp is not None and targeted_raw not in (None, ""):
+            tp_qty = max(0, min(runner_qty, int(targeted_raw))) * mult
+            limit(tp_qty, runner_tp, "dip_runner_tp", "dip_runner_tp")
+        return out
+
+    def _dip_runner_stop(self, trade_id: str, direction: str, state: Dict[str, Any]) -> List[OrderIntent]:
+        params = self._params(direction, state)
+        if params is None:
+            return []
+        trade = self._trade(trade_id, state)
+        _tp1, tp2_qty, runner_qty = self._unit_quantities(trade)
+        qty = tp2_qty + runner_qty + int(trade.get("dip_add_qty") or 0)
+        if qty <= 0:
+            return []
+        exit_side = "sell" if direction == "Long" else "buy"
+        return [
+            OrderIntent.create(
+                strategy_id=self.instance.strategy_id,
+                trade_id=trade_id,
+                instrument=self.instance.instrument,
+                account_mode=self.instance.account_mode,
+                side=exit_side,
+                order_type="stop",
+                quantity=int(qty),
+                stop_price=params["runner_sl"],
+                reason="v2b_runner_stop",
+                requires_verification=False,
+                reduce_only=True,
+                bracket_role="runner_stop",
+                expires_after_ts=_session_expiry(str(state.get("session_date", ""))),
+            )
+        ]
+
     def _initial_exit_orders(self, trade_id: str, direction: str, state: Dict[str, Any]) -> List[OrderIntent]:
         params = self._params(direction, state)
         if params is None:
             return []
         exit_side = "sell" if direction == "Long" else "buy"
+        entry_side = "buy" if direction == "Long" else "sell"
         trade = self._trade(trade_id, state)
         tp1_qty, tp2_qty, _runner_qty = self._unit_quantities(trade)
         entry_qty = int(trade.get("entry_qty") or self.config["entry_qty"])
+        dip = self._dip_prices(direction, float(trade.get("entry_price") or 0.0), float(params["init_sl"]))
+        stop_price = params["init_sl"]
+        stop_qty = entry_qty
+        if dip is not None:
+            stop_price = dip["kill"]
+            stop_qty = entry_qty * 4
+            trade["dip_kill"] = dip["kill"]
+            trade["dip_add_qty"] = 0
         out: List[OrderIntent] = []
+        expiry = _session_expiry(str(state.get("session_date", "")))
+        if dip is not None:
+            out.append(self._dip_add_intent(trade_id, entry_side, entry_qty, dip["add1"], "dip_add_1", expiry))
+            out.append(self._dip_add_intent(trade_id, entry_side, entry_qty * 2, dip["add2"], "dip_add_2", expiry))
         out.append(
             OrderIntent.create(
                 strategy_id=self.instance.strategy_id,
@@ -1079,13 +1325,13 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 account_mode=self.instance.account_mode,
                 side=exit_side,
                 order_type="stop",
-                quantity=entry_qty,
-                stop_price=params["init_sl"],
+                quantity=stop_qty,
+                stop_price=stop_price,
                 reason="v2b_wide_stop",
                 requires_verification=False,
                 reduce_only=True,
                 bracket_role="wide_stop",
-                expires_after_ts=_session_expiry(str(state.get("session_date", ""))),
+                expires_after_ts=expiry,
             )
         )
         if tp1_qty > 0:
@@ -1141,7 +1387,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
         exit_side = "sell" if direction == "Long" else "buy"
         expiry = _session_expiry(str(state.get("session_date", "")))
         out: List[OrderIntent] = []
-        runner_stack = max(0, tp2_qty + runner_qty)
+        runner_stack = max(0, tp2_qty + runner_qty + int(trade.get("dip_add_qty") or 0))
         if runner_stack > 0:
             out.append(
                 OrderIntent.create(

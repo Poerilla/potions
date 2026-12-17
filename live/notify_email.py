@@ -195,8 +195,17 @@ def _send_resend(
     }
     atts = _attachment_payloads(attachments)
     if atts:
-        # Resend expects filename + base64 content.
-        payload["attachments"] = [{"filename": a["filename"], "content": a["content"]} for a in atts]
+        # Resend expects filename + base64 content. A PNG whose stem is
+        # referenced as cid:<stem> in the HTML is inlined (content_id).
+        items = []
+        for a in atts:
+            item = {"filename": a["filename"], "content": a["content"]}
+            stem = Path(a["filename"]).stem
+            if stem and ("cid:%s" % stem) in html:
+                item["content_id"] = stem
+                item["content_type"] = a.get("content_type") or "image/png"
+            items.append(item)
+        payload["attachments"] = items
     # Prefer curl first on this host (corporate TLS inspection breaks py OpenSSL).
     _https_json_curl(
         "https://api.resend.com/emails",
@@ -205,6 +214,7 @@ def _send_resend(
             "Content-Type": "application/json",
             "Authorization": "Bearer %s" % api_key,
         },
+        timeout=90.0,
     )
 
 

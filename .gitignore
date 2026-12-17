@@ -133,3 +133,7 @@ live/state/futures_intraday_hp_sizeup_nulls/PROGRESS.log
 
 # Python 3.10 + current Databento, for DBN v3 files the 3.8 env cannot decode
 .venv-dbn/
+
+# External vendor / untracked research drops
+scratch/
+Top 3 Momentum Backtest.zip

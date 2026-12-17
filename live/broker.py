@@ -410,14 +410,24 @@ class PaperBroker(BaseBroker):
         """
 
         snapshot = list(self._active_order_ids)
-        return sorted(
-            snapshot,
-            key=lambda oid: (
-                _FILL_PRIORITY.get(self._orders_cache[oid].order_type, 9),
-                self._orders_cache[oid].created_at or "",
-                oid,
-            ),
-        )
+        return sorted(snapshot, key=self._fill_sort_key)
+
+    def _fill_sort_key(self, oid: str):
+        """Stops before ordinary limits. Scale-in limits (``dip_add*``) before stops.
+
+        A dip-add rests between the entry and the protective stop, so a bar that
+        trades through both must fill the add before the stop. Markets stay first.
+        Books with no ``dip_add`` order keep the previous stop-then-limit order.
+        """
+        order = self._orders_cache[oid]
+        role = str(order.bracket_role or "")
+        if order.order_type == "market":
+            rank = 0
+        elif role.startswith("dip_add"):
+            rank = 1
+        else:
+            rank = 2 + _FILL_PRIORITY.get(order.order_type, 9)
+        return (rank, order.created_at or "", oid)
 
     def _fill_price(self, order: BrokerOrder, bar: Bar) -> Optional[float]:
         base = self._base_fill_price(order, bar)

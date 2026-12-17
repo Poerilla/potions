@@ -304,7 +304,34 @@ def chart_sample(
     else:
         one_m = REPO / "fx" / ("%s_1m.csv" % paths.symbol.lower())
         print("Loading %s 1m for %d charts..." % (paths.symbol, len(sample)), flush=True)
-        gby = load_fx_1m_by_ny_date(one_m, paths.symbol)
+        gby = {}
+        if one_m.exists():
+            try:
+                gby = load_fx_1m_by_ny_date(one_m, paths.symbol)
+            except Exception as exc:  # noqa: BLE001
+                print("FX 1m load failed (%s); trying futures CSV loader" % exc, flush=True)
+                gby = {}
+        if not gby:
+            # Futures front-month CSVs (MNQ/NQ/…) live under mnq/raw or nq/raw.
+            from .v2b_strategy_cross_market_replay import load_1m_by_ny_date_any
+
+            sym = paths.symbol.lower()
+            candidates = [
+                REPO / sym / "raw" / ("%s_1m_latest.csv" % sym),
+                REPO / "mnq" / "raw" / "mnq_1m_latest.csv" if sym == "mnq" else None,
+                REPO / "mnq" / "raw" / "mnq_1m_20210304_20261114.csv" if sym == "mnq" else None,
+                REPO / "nq" / "raw" / "nq_front_1m_20100606_20261114.csv" if sym == "nq" else None,
+                one_m,
+            ]
+            for cand in candidates:
+                if cand is None or not Path(cand).exists():
+                    continue
+                print("  futures 1m via %s" % cand, flush=True)
+                gby = load_1m_by_ny_date_any(Path(cand), sym)
+                if gby:
+                    break
+        if not gby:
+            raise FileNotFoundError("No 1m bars for %s (fx/ and futures raw empty)" % paths.symbol)
 
     fill_groups: Dict[str, pd.DataFrame] = {}
     if paths.fills is not None:

@@ -1,5 +1,160 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-16 — Canonical fixed V2B cross-market replay and OR-width replication
+
+- **Implementation promoted:** `v2b_scaleout` now preserves both initial OCO directions' sizing, closes/advances state on a full-position TP1, applies explicit `reverse` versus `stop_after_tp1` policy, and defaults EOD callbacks to a causal market order filled on the next broker pass. Added two regression tests; the 14 canonical states have zero early entries, causality violations, or engine errors.
+- **Causal data path:** Added `causal_preopen_futures_tape.py`, freezing each outright from volume known by 09:29:59 ET, and `v2b_fixed_cross_market_or_width.py` with complete 390-minute sessions plus the actual 16:00 bar, instrument tick/spread, one-tick slippage, $1.50 per closed unit, exact one-minute MTM, and recovery-only analysis/finalization modes.
+- **Economics:** Plain full-sample survivors are NQ `S_1_0_0` N/S `1.24`, NQ `S_0_1_0` `4.09`, and marginal YM `S_0_1_0` `0.03`; ES, MES, MYM, and YM TP1 are negative. Prior-opposed remains strong in-sample: MNQ `S_1_1_3` `7.42`, NQ `11.53`, YM `S_0_5_0` `10.80`, MYM `8.42`.
+- **Filter/refresh verdict:** `or_norm` raises NQ/MNQ prior-opposed N/S to `16.04 / 15.31` and NQ plain to `2.32 / 5.94`, but all 14 preregistered promotion gates fail because the unfiltered post-2026-03-06 sleeve is negative or MYM lacks refresh coverage. Only NQ/MNQ prior-opposed circular-shift BH q passes (`0.016`); matched q is `0.067 / 0.076`. No strategy or filter promotion. Hub: `live/state/v2b_fixed_cross_market_or_width/`.
+
+## 2026-12-16 — MNQ plain v2b inherited OR-width filter and strategy-build preflight
+
+- **Causal filter study:** Applied the inherited NQ prior-opposed `or_norm` gate to repaired MNQ plain `S_1_0_0` and `S_0_1_0` states. The rule is a trailing 60-session percentile of the completed 15-minute OR, not ATR normalization; it is available at 09:45 and filters the session before either OCO side can arm.
+- **Historical result:** N/S improves `0.34 -> 4.71` (TP1) and `0.38 -> 5.32` (TP2). Both survive 5,000 year-month matched-exposure nulls, circular timing shifts, and BH correction (`q <= 0.006`). Stress was rebuilt on the one-minute tape rather than inferred from filtered closed trades.
+- **Promotion result:** The pre-registered test fails because the frozen post-2026-03-06 sleeve remains negative (`-$488 / -$546`). The gate avoids over 92% of the base refresh loss but is classified as a historical risk throttle, not current alpha. No production/demo configuration changed.
+- **Reusable controls:** Added `live/mnq_v2b_plain_or_width_filter.py`, `potions-strategy-build-preflight`, and OR-filter known-answer checks in `potions-v2b-family-validator`. `Platform.md` now requires calculation/label parity, explicit feature availability, causal contract selection, complete sessions, frozen refresh, matched-exposure and shift nulls, FDR, and fail-closed treatment of negative-refresh filters. Hub: `live/state/mnq_v2b_plain_or_width_filter/`.
+
+## 2026-12-16 — MNQ plain v2b target/state/EOD/roll follow-up
+
+- **Definitions recovered:** `S_1_0_0` is TP1-only at 1R and remains the documented start-small plumbing shape; `S_0_1_0` is TP2-only at 2R. The old OCO overwrite is therefore an asymmetric implementation of a TP2-labeled row, not proof that TP1 is invalid.
+- **Isolated Engine ablation:** On 1,063 complete sessions with one-tick slip and $1.50/unit, explicit TP2 is `$4,721 / -$12,393 / N/S 0.38 / PF 1.03`; explicit TP1 is `$2,858 / -$9,584 / 0.30 / PF 1.02`. Ending the campaign after a TP1 win improves stress efficiency to `0.34` but changes net by only `+$5.75`.
+- **EOD and roll narrowed:** A scheduled 15:59-close proxy versus causal 16:00 changes TP2 by `+$145` (`0.38 -> 0.39`); a valid 16:10 exit is `0.36`. Full-day roll differs from pre-open on 8/1,063 sessions and changes TP1 net by `-$1`. These remain implementation-contract concerns, not material edge sources.
+- **Refresh verdict:** Through 2026-03-06, causal/full-session TP1 and TP2 earn `+$10.5k / +$13.7k`; later data loses `-$7.7k / -$8.9k`. Keep TP1 only as an engineering rehearsal specification; no paper/demo promotion. Hub `live/state/mnq_v2b_plain_ablation_review/`; ten broker-ledger rows, zero early fills, zero engine errors.
+
+## 2026-12-16 — MNQ plain v2b `S_0_1_0` implementation/viability audit
+
+- **Baseline invalidated:** The initial two-direction OCO shares a trade id and overwrites direction sizing, so 585 long fills in the published TP2-only replay used TP1 while shorts used TP2. A full-position TP1 also fails to close/advance plugin state. Production code was not changed in this review.
+- **Causality/realism:** The legacy replay submits a market-close only after the completed 15:59 bar and fills at that same close, selects the current contract with future full-day volume, and extends 37 incomplete RTH sessions to 15:59. A review-only harness corrects sizing, freezes contract choice at 09:30, moves EOD fill to the next minute, and separately excludes incomplete sessions.
+- **Result/stance:** Corrected causal baseline: 1,650 trades, `$7,824 / -$11,920 / N/S 0.66`, PF `1.05`, with 2026 `-$4,481`; full-session-only N/S `0.59`; 4-tick friction N/S `0.29`. **Reject for paper/demo** despite positive aggregate net. Hub: `live/state/mnq_v2b_plain_s010_viability_review/`; broker ledger `brl_c23cd90fc2d7` through `brl_302d2510127b`.
+
+## 2026-12-15/16 — Prior-opposed ES/MES + lean sizing + plain v2b HP broker validate
+
+- **ES/MES prior-opposed:** Fetched/extended front 1m CSVs; completed-hour ST+PMC gate tapes; resting-limit `S_1_1_3` hubs banked (`es_v2b_prior_opposed_stpmc_resting_limit`, `mes_v2b_prior_opposed_stpmc_resting_limit`). Lean Asia-style sizing sweeps on all six index futures; promote seed stays **`S_1_1_3`**; best-N/S attribution books charted weekly (MNQ `S_3_1_1`, NQ `S_3_1_3`, YM/ES/MES `S_0_5_0`, MYM `S_5_0_0`) under `live/state/prior_opposed_best_ns_weekly_charts/`.
+- **Plain ungated v2b HP:** Causal condition dumps on `S_1_1_0`; tape overlays overstated lift. Broker-like Engine+PaperBroker validation (merged hub `plain_v2b_1_1_0_hp_overlay_broker_validate_merged`): trailing/streak filters **reject**; YM/MYM `week_of_month_2` and NQ/MNQ `pack_retest_OR_nfp` survive on ΔN/S; ES `prior_close_near_ma50` modest. MNQ `S_0_1_0` HP screen: **all overlays lose** to ungated baseline — reject.
+- **Docs:** STRATEGY_TRACKER callout + delayed-arming/ES notes refreshed. No Engine fill-semantics change; no new funded demo from this pass.
+
+## 2026-12-11 — Futures Hourly ST+PMC 1h-Only Rows Marked INVALIDATED (Left-Label Lookahead)
+
+- Marked the futures hourly ST+PMC 1h-only (`use_1m=False`) rows in `STRATEGY_TRACKER.md` and `data/docs/AUDIT_TRACKER.md` (`CO7`) as **INVALIDATED** — **MNQ `sl25_tp75_3r` (4.44)**, **NQ `sl25_tp75_3r` (5.87)**, **YM `ma_bull_prior_only` (5.57)**, **YM `sl40_tp120_3r` (4.90)**, **MYM `base_1x_50sl_150tp` (4.43)**, and the `2026-11-15` MNQ gate-tape rerun (`brl_af9d52fc8918`, N/S `9.23`).
+- Ledger completed-hour 1m-fill reruns (`_replay_hourly_with_1m`, `2026-08-23`) already showed the family collapses without left-label lookahead: NQ `sl25_tp75_3r` `5.87 → −0.09` (`brl_3c9cbd87d89e`), YM `sl25_tp75_3r` `−0.77` (`brl_df5d92beedc9`), and `sl50_tp150_3r_1mfill` MNQ `0.41` / NQ `0.47` / MYM `−0.67` / YM `−0.76` (`brl_5abbadcc62fc`). Do not cite or allocate to these rows unless re-verified on the completed-hour 1m-fill path.
+
+## 2026-12-11 — `weekly_p75_5m` Plugin Bug Fix (`_flatten_all`), 24h Globex `LADDER_BE1R` Breakthrough, & Causal HP Filters
+
+- **Critical Bug Fix (`live/strategies/weekly_p75_5m.py`):** Fixed `CancelIntent(order_id=o.order_id)` → `CancelIntent(broker_order_id=o.broker_order_id)` on `context.strategy_open_orders` in `_flatten_all()` and `on_fill()` (`move_to_be`), and aligned `_update_st()` ATR warmup (`atr_len - 1` bars `NaN`) with `compute_supertrend`. Eliminated all 46,367 `engine_error` alerts that previously prevented Friday `15:50` EOW flattening and caused multi-week accidental holds.
+- **Clean Fixed RTH Baseline (`curr_week_first`, `LONG_only ALL_3_6R`, `0` errors):** NQ `$545,565 / −$340,508 / N/S 1.60` (1,374 tr), MNQ `$6,901 / −$29,822 / N/S 0.23` (439 tr), MYM `−$2,643`, MES `−$4,411`. Re-ran full basket suite, Phase 0–3 Engine audit, Packs A–F visual chart pack (`live/state/weekly_p75_5m_engine_audit/charts/`), and all no-SuperTrend trade charts (`689` NQ weeks, `215` MNQ weeks).
+- **4 Experiments & Updated Exit Sweep (`live/state/weekly_p75_5m_four_experiments/`, `live/state/weekly_p75_5m_exit_sweep_updated/`):** Switching from RTH-only to **24h Globex (`Asia + London + NY`)** with **`LADDER_BE1R`** (`1R / 3R / EOW, BE@1R`) was the clear standout on fixed `Engine + PaperBroker` (`0` errors): **MNQ** `826 tr | $37,273 / −$6,122 / N/S 6.09 | PF 1.25`, **NQ** `3,042 tr | $506,665 / −$126,265 / N/S 4.01 | PF 1.19`.
+- **Engine-Verified Strictly Causal HP Filters (`live/state/weekly_p75_5m_exit_sweep_updated/engine_causal_filters/`):**
+  - **MNQ `Tue–Thu only`:** `524 tr` (−37%) | **`$41,792 / −$5,513 / N/S 7.58 | PF 1.45`** (`0` errors).
+  - **MNQ `Skip Friday` (`Mon–Thu`):** `747 tr` | **`$37,677 / −$5,812 / N/S 6.48 | PF 1.28`** (`0` errors).
+  - **NQ `Skip Friday` (`Mon–Thu`):** `2,801 tr` | **`$568,968 / −$89,018 / N/S 6.39 | PF 1.24`** (`0` errors).
+  - **NQ `Tue–Thu only`:** `1,826 tr` (−40%) | **`$386,000 / −$68,272 / N/S 5.65 | PF 1.23`** (`0` errors).
+- **MNQ 24h Trade Charts:** Generated all `246` traded-week PNGs (`826` trades, no SuperTrend lines) in `live/state/weekly_p75_5m_exit_sweep_updated/mnq_globex_24h_ladder_be1r_charts/`.
+- **NAS100 OANDA CFD Full Broker-Like Study (`live/state/weekly_p75_5m_nas100_cfd/`, `0` errors, realistic `1.0pt`/`1.5pt` half-spread):** Profitable across all 5 Engine+PaperBroker variants (`2016-11..2025-10`, `618,968` 5m 24h bars): `GLOBEX_24H_BE1R_SKIP_FRI` (`1,344 tr | $18,620 / −$3,637 / N/S 5.12 | PF 1.20`), `GLOBEX_24H_LADDER_BE1R` (`1,470 tr | $16,276 / −$3,869 / N/S 4.21`), `GLOBEX_24H_BE1R_TUE_THU` (`890 tr | $13,331 / −$3,549 / N/S 3.76`), `GLOBEX_24H_ALL_3_6R` (`1,630 tr | $32,774 / −$8,894 / N/S 3.69`). Unit-allocation sweep showed runner-weighted sizing dominates (`S_0_0_1` runner-only **N/S 6.24**, `S_1_1_2` **N/S 4.94** vs `S_1_0_0` 1R-only negative `−0.66`). Rendered all `443` traded-week PNGs (`trade_charts_globex_24h_ladder_be1r/`).
+
+## 2026-12-10 — Daily P75 Range V2B (cross-asset) & Weekly 5m P75 Range Breakout (`weekly_p75_5m` plugin, both sources)
+
+- **Daily P75 Range V2B (`daily_p75_range_v2b` StrategyPlugin, Engine+PaperBroker):** Causal expanding P75 (`min_legs=10`) across 16 markets (Databento & OANDA v20 through `2026-12-08`). Top books: `es_apr_dec_S_2R` (N/S **11.60**, PF 5.86, 14/15 yrs), `nq_all_year_S_1_2_2` (N/S **7.83**, PF 5.79), `xagusd_apr_dec_S_1_2_2` (N/S **7.81**, PF 5.40), `mes_apr_dec_S_2R` (N/S **7.64**, 7/7 yrs), `spx500_all_year_S_1_1_1` (N/S **6.20**), `xauusd_all_year_S_3R` (N/S **5.24**), `gbpusd_apr_dec_S_0_1_0` (N/S **4.23**). Summary: `live/state/daily_p75_range_v2b_cross_asset_summary.md`.
+- **Weekly 5m P75 Range Breakout (`weekly_p75_5m` StrategyPlugin, Engine+PaperBroker + 7-market basket):** Registered `live/strategies/weekly_p75_5m.py` supporting both `prev_week_last` and `curr_week_first` range sources. **14/14 Engine+PaperBroker runs are net positive** (`LONG_only ALL_3_6R`): NQ `curr_week_first` (**$1,199,910 / −$218,362 / N/S 5.50**, 670 trades), SPX500 `prev_week_last` (**N/S 3.39**, 312 trades), NQ `prev_week_last` (**$758,092 / −$227,858 / N/S 3.33**, 436 trades), MNQ `curr_week_first` (**$66,839 / −$21,863 / N/S 3.06**, 244 trades), MNQ `prev_week_last` (**$57,460 / −$20,162 / N/S 2.85**, 121 trades), YM both sources (**N/S 1.49–1.50**), ES/MES `prev_week_last` (**N/S 0.88–0.90**), MYM `curr_week_first` (**N/S 0.58**). With `skip_1030_1200` filter on the full basket sweep: NQ `prev_week_last` reaches **N/S 6.72** (`$714,742`, PF 1.47, 15/17 yrs) and MNQ reaches **N/S 4.80** (`$37,586`, PF 1.40, 5/6 yrs).
+- **Charts & Skill:** Generated 164 MNQ traded-week charts w/ TP1/TP2 (`live/state/weekly_last_p75_5m/mnq_traded_week_charts/`) + 463 NQ `ALL_3_6R` traded-week charts (`live/state/weekly_p75_5m_broker/nq_all_3_6r_charts/`, 50 stratified random PNGs emailed). Added reusable skill `.cursor/skills/potions-weekly-p75-5m/SKILL.md`. Hub: `live/state/weekly_p75_5m_broker/SUMMARY.md`.
+
+## 2026-12-08 — v2b equity-overlay robustness and causality
+
+- Frozen-tape robustness for MNQ/NQ plain-OCO `S_1_0_0` and `S_1_1_3`: 5,000 matched-exposure, 2,000 calendar-shift, 2,000 best-of-five, and 2,000 same-day-order permutations per applicable case. No broker replay or runtime change.
+- Original breadth uses a future-dependent full-sample coverage universe. The backward-only PIT-membership / available-price replacement has 0/8,583 D-1 timing violations and positive ΔN/S in 4/4 books, but matched/shift BH `q<=0.10` pass in 0/4. Historical constituent-price coverage is incomplete (71.4% minimum / 83.8% median on feature dates).
+- NQ `S_1_0_0` low-vol headline does not survive matched exposure (ΔN/S +3.03, matched p=0.5189; shift p=0.0530; selection-aware p=0.0640). No overlay promotion. Hub `live/state/v2b_equity_overlay_hp/robustness_20261208/`; DSR `TRL-2026-00210` through `TRL-2026-00214`.
+
+## 2026-12-04 — Opening-range second break, 1_0_1 runner (research)
+
+- Path study of a second break after a failed 15-minute NY opening range. TP1 before the other side is 35–43%. Tracked cell is MNQ b2, stop at the boundary, half-range stop: 718 trades, $5,088, stress −$2,056, N/S 2.47. Hub `live/state/orb_second_break/`.
+- 1_0_1 follow-up (TRL-2026-00209, not independent): one contract at TP1, one runner to kR or the close. MNQ k=3 is $8,210 / −$4,348 / N/S 1.89. Win rate stays 39.6% at every runner length. December is the only condition that lifts win rate on both MNQ and NQ. Diagnostic, not a filter. Hub `live/state/orb_second_break/runner_1_0_1/`. No live size change.
+
+## 2026-12-03 — NQ prior-opposed dip ladder (broker-like, research)
+
+- `v2b_scaleout` optional `dip_ladder`: rest a same-size add at 1/4 of the initial stop, a double-size add at 1/2, and move the protective stop to 3/4. Off unless the replay flag is set.
+- PaperBroker fills a `dip_add` limit before the stop on a bar that trades through both. Other books keep stop-then-limit. Noted in Platform.md.
+- NQ resting-limit `S_1_1_3` + runner, 2021-03-04 on: **$3,582,888** net, stress **−$186,983**, N/S **19.16**, **0** causal violations. Unladdered book **19.55**. Research only, not a live size change. Hub `live/state/nq_v2b_prior_opposed_dip_ladder/`.
+
+## 2026-11-25 — Rare SMA150 always 20% of capital uncapped broker
+
+- All rare campaigns; each sized to OR-width risk ≈ 20% of running capital; no qty/annual caps.
+- MNQ: WR **93.3%**, PF **46.1**, $20k→$45.9k (0/15 trades ≥+20% capital step). NQ: WR **76.0%**, PF **6.69**, $200k→$1.46M (1/50 ≥+20% step). Hub `always_20pct_of_capital_broker/`.
+
+## 2026-11-25 — Rare SMA150 annual 20% ladder broker-like (TRL-2026-00206)
+
+- Engine+PaperBroker follow-up of sign-only `TRL-2026-00205`: OR-width stop-risk sizing for first/second-of-year rare sessions.
+- MNQ $20k→$32.5k (binary $65.9k); NQ $200k→$1.69M (binary $5.71M). Median broker net/stake **0.28**. Fantasy path not recoverable. Hub `live/state/rare_prior_session_sma150_retest_prior_opposed/annual_two_trade_20pct_broker/`.
+
+## 2026-11-24 — NQ Monday OR + monthly ORB vs MNQ compare
+
+- NQ Phase-1 Monday OR (2010→, 27 cells): winner **`M3_S3_R2` N/S 5.36** (same size as MNQ). MNQ filter transfer Jul/Oct+Tue → NQ **N/S 6.42**. Monthly ORB OCO best NQ **0.84** (reject) vs MNQ **1.27** (retain). Compare hub `live/state/nq_mnq_orb_compare/`. No new live/demo promote.
+- Deep-check now normalizes audit equity `*_points` → USD (fixes recovery=0 / yearly KeyError).
+
+## 2026-11-24 — MNQ Monday OR M3_S3_R2 optimized deep-check
+
+- Added plugin `skip_entry_weekdays` on `monday_or_breakout`.
+- Best fit: **M3_S3_R2 + skip Jul/Oct + skip Tuesday**. Broker replay N/S **2.99 → 4.54** (net $56k→$57k, stress −$19k→−$13k). Hub `live/state/mnq_monday_or_m3_s3_r2_optimized/` with FILTERS.md, deep-check, win/loss charts.
+
+## 2026-11-24 — MNQ monthly ORB + Monday OR broker research
+
+- Databento MNQ 1m/daily extended through 2026-11-23 (`mnq_1m_latest.csv`, `mnq_daily_latest.csv`).
+- Monthly ORB variant sweep (OCO+FBO): best **OCO S_1_1_1** N/S **1.27** ($50k / −$40k); all FBO cells negative. Hub `live/state/mnq_monthly_orb_variant_sweep_broker/`. Strong months Jun/Apr/May/Jul; weak Oct/Jan/Aug.
+- Monday OR Phase-1 27-cell sweep on RTH 15m: best **M3_S3_R2** N/S **2.99** ($56k / −$19k). Hub `live/state/mnq_monday_or_sizing_sweep_broker/`. Strong Apr/Aug/Jun; weak Oct/Jul; Thu/Fri entries best; week-1 best.
+
+## 2026-11-19 — harden noon adherence against OANDA timeouts
+
+- Noon cron CRASHed on `V20Timeout` in `broker_flat` (2s poll). Raised to 15s with retries; headless health no longer aborts the live↔plugin reconcile.
+
+## 2026-11-17 — Gmail auth + daily adherence cron
+
+- Re-authed Gmail OAuth (`.gmail_token.json`); restarted `scripts/gmail_prompt_agent_poll.sh --daemon`.
+- Installed weekday America/New_York crons via `scripts/daily_adherence.sh --install-cron`: noon mechanical Resend, 16:00 ET Cursor-agent composed email.
+- Today's 16:43 adherence: NAS MATCH 0/0, Asia FUZZY 1/1, Monday OR MATCH 1/1. Report `live/state/_oanda_live_sim_reconcile/ADHERENCE_HEADLESS_20261117_1643.md`.
+
+## 2026-11-15 — MNQ prior-opposed refresh + investor report
+
+- MNQ 1m extended 2026-03-04..2026-11-13 from Databento (new files `mnq/raw/mnq_1m_20210304_20261114.csv`, `mnq/mnq_daily_through_20261114.csv`; canonical inputs untouched). ST gate + resting-limit `S_1_1_3` rebuilt: **493** trades, **$127,153**, stress **−$13,551**, N/S **9.38** (was 18.44). Overlap through 2026-03-03: 412/416 sessions exact ($128,346 vs $128,360). Since March: 64 campaigns, −$1,194. Hub `live/state/mnq_v2b_prior_opposed_stpmc_resting_limit_through_20261114/`.
+- Investor report (MNQ candidate status, $50k-per-start-year scenarios, NQ CTA minimum, 2-month equal-risk comparison vs OANDA live): `live/state/mnq_po_investor_report_20261115/REPORT.md`. Flag: NAS clean-break live 2-month DD −$16.0k exceeds research worst at cap 30 (−$15.3k).
+
+## 2026-11-15 — NQ prior-opposed update through 2026-11-13 + OANDA adherence
+
+- **Data:** Databento GLBX.MDP3 `NQ.FUT` ohlcv-1m from 2026-10-12..2026-11-15 (~$0.18), front-month CSV appended (no canonical DBN overwrite). New days **29**; 1m through **2026-11-13 21:59Z**. Degraded-quality warnings on 2026-11-01 and 2026-11-08 (no campaigns those days).
+- **ST gate + prior-opposed resting-limit `S_1_1_3` rebuilt.** Full book: **496** trades, **$1,343,075** net, stress **−$125,992**, N/S **10.66** (was 484 / $1,266,970 / 10.06 through 2026-10-11). Stress trough unchanged.
+- **Incremental (after 2026-10-11):** **12** campaigns, **+$76,105**, WR 58.3%. Hub `live/state/nq_v2b_prior_opposed_stpmc_resting_limit_through_20261114/INCREMENTAL.md`. Frozen 19.40 baseline not replaced.
+- **OANDA adherence (since 2026-11-11):** NAS FUZZY 1/1 (safety stop REDUCE_ONLY proven Nov 12); Asia MISMATCH = same-bar oco reverse (known); Monday MATCH. Report `ADHERENCE_HEADLESS_20261115_1436.md`.
+
+## 2026-11-10 — NAS100 clean-break: broker safety stop at OR low (live)
+
+- **What.** New plugin flag `pyramid_safety_stop` (`live/strategies/v2b_clean_break.py`), on for the `-003` book.
+  - On entry fill, a reduce-only sell stop rests at the OR low for the full position.
+  - It is resized on each add.
+  - When the trail arms, the BE trail stop replaces it.
+  - Every exit cancels it: close-back, failed or ambiguous clean close, the 2R target, trail stop, EOD, and prior-session flatten.
+- **Broker guarantee.** The OANDA adapter now sends this plugin's reduce-only orders (reason prefix `v2b_clean_break_`) with `positionFill: REDUCE_ONLY`. That covers the safety stop, trail stop and 2R target. If the position is already gone when one triggers (for example, the daemon is down after a target fill), OANDA cancels it instead of opening a short. Other books are unchanged.
+- **A/B.** Frozen 5m-signal / 1m-fill validation, cap 3 research units = 30 live lots. N/S 6.18 → 6.17, same 1,166 trades, same DD. The stop fired on 13 campaigns (1.1%), net −23.5 research points over 9 years. Hub `live/state/nas100_clean_break_safety_stop_20261110/`.
+- **Reconciler.** Clean-break entry match window is 4 minutes (stop fills inside the 5m bar; the replay stamps the bar start).
+- **Deploy.** `demo-restart` 16:14 NY while flat. pid 2067164 → 211459. Singleton audit clean.
+- Daemon watchdog: `safety_stop` and `trail_stop` count as protective stop roles. Tests: `test_v2b_clean_break_safety_stop_rests_at_or_low_and_closes_with_position`, `test_oanda_clean_break_exits_use_reduce_only_position_fill`.
+
+## 2026-11-06 — Asia-range USDJPY follow-ups (research only, no live change)
+
+- **OCO long TP sizing.** Long TPs come through as 1 unit, so OCO longs are effectively runner-only. The "fix" was rejected and reverted:
+
+  | Long ladder | Net | N/S |
+  |---|---:|---:|
+  | 0/0/7 | $191k | 7.76 |
+  | 1/1/5 | | 7.23 |
+  | 3/1/3 | | 6.72 |
+
+  Live already trades the best variant, so there was no restart. Hub `live/state/asia_tp_sizing_fix_20261106/`.
+- **Next-day retrace toward the prior stop (diagnostic).** After winning days, price touches the prior stop by the next London close 23–24% of the time, against 29–32% for a same-distance continuation. Driver `live/asia_next_day_sl_retrace.py`.
+- **Carry a winning 11:59 close to day 2 and add 3.5/7 lots at 50% retrace: REJECT.** Live-book N/S drops from 7.76 to 3.8–5.2. Driver `live/asia_carry_add_day2.py`.
+- **Standalone overnight carry sleeve: RESEARCH ONLY, parked.**
+  - Rule: first signal day of a streak, regime days only, 11:59 close outside the Asia range, hold to the next 11:59, stop at the opposite side of the range.
+  - N/S: 3.66 in-sample, 1.40 out-of-sample 2003–14 (≈ always-long drift).
+  - Not a great edge: no demo, no plugin.
+  - Driver `live/asia_overnight_carry_sleeve.py`.
+- Ledger rows: `brl_fe2cea13a5c1`, `brl_5e034fdab35d`, `brl_8ed438a78276`.
+
 ## 2026-11-05 — One runner per strategy (demo singleton)
 
 - New `live/demo/singleton.py`: `claim_runtime()` takes three `fcntl.flock` locks held for the life of the process:
@@ -1258,3 +1413,19 @@ Not regenerated:
 - `v2b_clean_break_broker_like` has no chart pack of its own
   (`build_v2b_strategy_charts.py` is OCO-specific). The replay state now
   has post-fix fills + audits with realism deltas in `CHANGE_LOG.md`.
+
+### 2026-12-16 — V2B family validation runbook and MNQ decay attribution
+
+- Added `live/v2b_family_validation.py` and Cursor skill
+  `potions-v2b-family-validator` for plain/prior-opposed `S_1_0_0` and
+  `S_0_1_0` validation across MNQ/NQ/YM/MYM/ES/MES.
+- The validator checks exact book config, complete-session declaration,
+  causal contract selector, strict post-`live_after_ts` entries, guard output,
+  and completed-hour resting-limit semantics for prior-opposed states.
+- MNQ known answer: post-cutoff average trade decays `$39.75` (TP1) and
+  `$53.17` (TP2). OR-width composition explains only `+$0.59` / `-$7.55`;
+  most loss is within-bucket deterioration. Median OR width roughly doubles,
+  target rates fall, and average stop losses roughly double.
+- Legacy full-day-volume v2b loaders are explicitly disallowed for causal
+  family validation unless input was already causally reduced to one contract
+  per session with a manifest. Focused tests: `8 passed`.
