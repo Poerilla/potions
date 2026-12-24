@@ -1,0 +1,12 @@
+NAS100 clean-break Body-P75 + <=8m weekday concentration
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+  weekday  n  wins  losses  win_rate  net_usd   avg_net  winner_share  loser_share  net_share
+   Monday 66    17      49  0.257576  2706.30 41.004545      0.269841     0.189922   0.530507
+  Tuesday 74    13      61  0.175676  1543.25 20.854730      0.206349     0.236434   0.302518
+Wednesday 65    14      51  0.215385   862.90 13.275385      0.222222     0.197674   0.169151
+ Thursday 48    10      38  0.208333  -112.25 -2.338542      0.158730     0.147287  -0.022004
+   Friday 68     9      59  0.132353   101.15  1.487500      0.142857     0.228682   0.019828
+
+Best net weekday: Monday. Weakest: Thursday. Research only / selection-conditioned.

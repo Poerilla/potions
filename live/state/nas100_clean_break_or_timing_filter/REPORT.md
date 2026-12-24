@@ -199,3 +199,32 @@ Era split for requested filters:
 | after_1400_body_p75 | pre_2024 | 1 | 1 | 100.0% | 10.45 | 10.45 |
 
 Read: body-P75 + entry within 8 minutes is a stronger quality filter than entry timing alone and keeps about a third of campaigns. Session-wise, most trades already occur before 11:30; after-14:00 breakouts are sparse and historically negative, so PM breakout filtering is plausible but sample size is tiny.
+
+## Body-P75 + <=8m weekday concentration
+
+Subset: `body_ge_or_p75` and `entry_delay_min <= 8`.
+
+| weekday | n | wins | losses | win rate | net | avg net | winner share | loser share | net share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Monday | 66 | 17 | 49 | 25.8% | 2706.30 | 41.00 | 27.0% | 19.0% | 53.1% |
+| Tuesday | 74 | 13 | 61 | 17.6% | 1543.25 | 20.85 | 20.6% | 23.6% | 30.3% |
+| Wednesday | 65 | 14 | 51 | 21.5% | 862.90 | 13.28 | 22.2% | 19.8% | 16.9% |
+| Thursday | 48 | 10 | 38 | 20.8% | -112.25 | -2.34 | 15.9% | 14.7% | -2.2% |
+| Friday | 68 | 9 | 59 | 13.2% | 101.15 | 1.49 | 14.3% | 22.9% | 2.0% |
+
+Era split:
+
+| era | weekday | n | wins | losses | win rate | net | avg net |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2024_plus | Monday | 17 | 4 | 13 | 23.5% | 1152.60 | 67.80 |
+| 2024_plus | Tuesday | 16 | 5 | 11 | 31.2% | 1280.15 | 80.01 |
+| 2024_plus | Wednesday | 13 | 2 | 11 | 15.4% | -88.15 | -6.78 |
+| 2024_plus | Thursday | 8 | 1 | 7 | 12.5% | -391.90 | -48.99 |
+| 2024_plus | Friday | 15 | 3 | 12 | 20.0% | 112.60 | 7.51 |
+| pre_2024 | Monday | 49 | 13 | 36 | 26.5% | 1553.70 | 31.71 |
+| pre_2024 | Tuesday | 58 | 8 | 50 | 13.8% | 263.10 | 4.54 |
+| pre_2024 | Wednesday | 52 | 12 | 40 | 23.1% | 951.05 | 18.29 |
+| pre_2024 | Thursday | 40 | 9 | 31 | 22.5% | 279.65 | 6.99 |
+| pre_2024 | Friday | 53 | 6 | 47 | 11.3% | -11.45 | -0.22 |
+
+Read: winner count is mostly Monday/Tuesday/Thursday, but net contribution is concentrated in **Monday**. The weakest weekday in this filtered subset is **Thursday**. Treat this as selection-conditioned; sample sizes are small by weekday.
