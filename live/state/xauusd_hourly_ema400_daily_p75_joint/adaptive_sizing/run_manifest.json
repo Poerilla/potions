@@ -1,0 +1,23 @@
+{
+  "created_at": "2026-12-24T17:20:38.771363+00:00",
+  "dsr_trial_id": "TRL-XAU-H1EMA400-D1P75-JOINT-ADAPT-20261224",
+  "no_fresh_engine_replay": true,
+  "policies": [
+    [
+      "A50_1y",
+      0.5,
+      1
+    ],
+    [
+      "A50_2y",
+      0.5,
+      2
+    ],
+    [
+      "A75_2y",
+      0.75,
+      2
+    ]
+  ],
+  "source_joint_hub": "live/state/xauusd_hourly_ema400_daily_p75_joint"
+}
