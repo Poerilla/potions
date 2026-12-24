@@ -1,8 +1,8 @@
 """Sample charts for XAUUSD daily-P75 E1 EMA-pullback M1 entries.
 
-Each PNG shows the causal daily P75 parent range, an M1 EMA500 overlay,
-the original EMA20/EMA50 pullback fill, exit, and the R0 stop/target.
-Fills are not recomputed.
+Each PNG shows the causal daily P75 parent range, a completed-hour H1
+EMA100 overlay, the original EMA20/EMA50 pullback fill, exit, and the R0
+stop/target. Fills are not recomputed.
 
   python -m live.mtf_daily_ema_pullback_sample_charts --email --n 30
 """
@@ -36,6 +36,7 @@ SID = "xauusd_d1p75_E1_R0_ema_pullback"
 OPPS = HUB / "opps" / ("%s.csv" % SID)
 UNIT_FILLS = HUB / "audits" / SID / SID / "unit_fills.csv"
 M1_PATH = REPO / "fx" / "xauusd_1m.csv"
+H1_PATH = REPO / "fx" / "xauusd_1h.csv"
 DEFAULT_OUT = HUB / "ema_pullback_sample_charts"
 NY = "America/New_York"
 DEFAULT_N = 30
@@ -130,7 +131,7 @@ def load_trades() -> pd.DataFrame:
 def _display_frame(m1: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> Tuple[pd.DataFrame, int]:
     window = m1.loc[start:end].copy()
     n = len(window)
-    cols = ["ema500"]
+    cols = ["h1_ema100"]
     if n <= 1080:
         for col in cols:
             window[col] = m1[col].reindex(window.index)
@@ -200,7 +201,15 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
     )
     width_days = (minutes / (24.0 * 60.0)) * 0.72
     plot_fx_candles(ax, df, width_days=width_days)
-    ax.plot(df.index, df["ema500"], color="#2563eb", linewidth=1.35, label="EMA500", zorder=6)
+    ax.step(
+        df.index,
+        df["h1_ema100"],
+        where="post",
+        color="#2563eb",
+        linewidth=1.35,
+        label="H1 EMA100",
+        zorder=6,
+    )
 
     rng_lo = float(rec["rng_lo"])
     rng_hi = float(rec["rng_hi"])
@@ -297,7 +306,7 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
         if not inset_df.empty:
             inset = ax.inset_axes([0.015, 0.56, 0.30, 0.40])
             plot_fx_candles(inset, inset_df, width_days=(1.0 / (24.0 * 60.0)) * 0.72)
-            inset.plot(inset_df.index, inset_df["ema500"], color="#2563eb", linewidth=1.0)
+            inset.step(inset_df.index, inset_df["h1_ema100"], where="post", color="#2563eb", linewidth=1.0)
             inset.axhline(float(rec["stop"]), color="#c43d3d", linewidth=0.8, linestyle="--")
             inset.axhline(float(rec["target"]), color="#168a5a", linewidth=0.8, linestyle="--")
             inset.axhspan(rng_lo, rng_hi, color="#f4c430", alpha=0.12)
@@ -340,7 +349,7 @@ def write_index(out_dir: Path, sample: pd.DataFrame, manifest: pd.DataFrame, boo
         "Research only. Engine+PaperBroker fills from `xauusd_d1p75_E1_R0_ema_pullback`.",
         "",
         "Parent: daily P75 both cap1. Fills remain the original M1 EMA20/EMA50 pullback book.",
-        "Chart overlay: EMA500, daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.",
+        "Chart overlay: completed-hour H1 EMA100, daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.",
         "R0 keeps the original P75 stop and 1R target.",
         "",
         "Closed book: %d trades, net $%.0f. Sample: %d charts."
@@ -389,7 +398,12 @@ def build(n: int = DEFAULT_N, seed: int = DEFAULT_SEED, out_dir: Path = DEFAULT_
     sample = sample_trades(trades, n=n, seed=seed)
     print("loading M1", M1_PATH, flush=True)
     m1 = load_m1_csv(M1_PATH)
-    m1["ema500"] = ema(m1["close"], 500)
+    print("loading H1", H1_PATH, flush=True)
+    h1 = load_m1_csv(H1_PATH)
+    # H1 files are left-labeled; the EMA is only available after the hour completes.
+    h1_ema100 = ema(h1["close"], 100)
+    h1_ema100.index = h1_ema100.index + pd.Timedelta(hours=1)
+    m1["h1_ema100"] = h1_ema100.reindex(m1.index, method="ffill")
     rows = []
     for i, rec in sample.iterrows():
         idx = i + 1
@@ -427,7 +441,7 @@ def build(n: int = DEFAULT_N, seed: int = DEFAULT_SEED, out_dir: Path = DEFAULT_
         "XAUUSD daily P75 + M1 EMA pullback sample charts\n\n"
         "Research only. Hub: %s\n"
         "Closed book %d trades, net $%.0f, N/S 0.41. Sample %d charts (%d wins / %d losses), sample net $%.0f.\n"
-        "Each chart overlays M1 EMA500 on the original EMA20/EMA50 pullback fills, with the daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.\n"
+        "Each chart overlays completed-hour H1 EMA100 on the original EMA20/EMA50 pullback fills, with the daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.\n"
         "One open short at tape end is excluded from the closed-book sample.\n"
         % (
             out_dir,

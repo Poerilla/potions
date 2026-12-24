@@ -3,7 +3,7 @@
 Research only. Engine+PaperBroker fills from `xauusd_d1p75_E1_R0_ema_pullback`.
 
 Parent: daily P75 both cap1. Fills remain the original M1 EMA20/EMA50 pullback book.
-Chart overlay: EMA500, daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.
+Chart overlay: completed-hour H1 EMA100, daily P75 range, D1 breakout, entry/exit, SL and TP. No backtest rerun.
 R0 keeps the original P75 stop and 1R target.
 
 Closed book: 57 trades, net $29578. Sample: 30 charts.
