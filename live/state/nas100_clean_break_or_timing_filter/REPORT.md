@@ -152,3 +152,50 @@ Era split:
 | immediate_and_range_or_body_p75 | pre_2024 | 135 | 14.2% | 23 | 17.0% | 166.30 | 1.23 |
 
 Read: requiring the breakout/first-entry candle to be the immediate next 1m candle after OR completion is historically constructive. Adding an OR-derived P75 range/body requirement is more selective but does not improve total historical net; range-P75 raises average per kept trade while discarding too many campaigns. Treat as a prospective research candidate only.
+
+## P75 candle plus entry within 8 minutes; NY AM/PM sessions
+
+Primary P75 is candle body >= OR body P75 because that was the best-balanced P75 candidate in the prior pass. Range-P75 is included for comparison. `entry_le_8m` means first entry no later than 09:53 NY.
+
+| filter | n | kept | wins | losses | win rate | net | avg net | net lift | avg lift |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 1166 | 100.0% | 150 | 1016 | 12.9% | 9449.35 | 8.10 | 0.00 | 0.00 |
+| entry_le_8m | 825 | 70.8% | 113 | 712 | 13.7% | 6894.55 | 8.36 | -2554.80 | 0.25 |
+| body_p75 | 465 | 39.9% | 88 | 377 | 18.9% | 7453.90 | 16.03 | -1995.45 | 7.93 |
+| range_p75 | 351 | 30.1% | 61 | 290 | 17.4% | 5020.00 | 14.30 | -4429.35 | 6.20 |
+| body_p75_and_entry_le_8m | 321 | 27.5% | 63 | 258 | 19.6% | 5101.35 | 15.89 | -4348.00 | 7.79 |
+| range_p75_and_entry_le_8m | 247 | 21.2% | 46 | 201 | 18.6% | 4285.90 | 17.35 | -5163.45 | 9.25 |
+| range_or_body_p75_and_entry_le_8m | 377 | 32.3% | 65 | 312 | 17.2% | 3987.05 | 10.58 | -5462.30 | 2.47 |
+
+NY session windows by first-entry/breakout time:
+
+| filter | n | kept | wins | losses | win rate | net | avg net |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| before_1130 | 1157 | 99.2% | 149 | 1008 | 12.9% | 9502.10 | 8.21 |
+| 1130_to_1400 | 7 | 0.6% | 0 | 7 | 0.0% | -54.95 | -7.85 |
+| after_1400 | 2 | 0.2% | 1 | 1 | 50.0% | 2.20 | 1.10 |
+| before_1130_body_p75 | 463 | 39.7% | 87 | 376 | 18.8% | 7458.80 | 16.11 |
+| after_1400_body_p75 | 1 | 0.1% | 1 | 0 | 100.0% | 10.45 | 10.45 |
+| before_1130_range_p75 | 349 | 29.9% | 60 | 289 | 17.2% | 5017.40 | 14.38 |
+| after_1400_range_p75 | 1 | 0.1% | 1 | 0 | 100.0% | 10.45 | 10.45 |
+
+Era split for requested filters:
+
+| filter | era | n | wins | win rate | net | avg net |
+|---|---|---:|---:|---:|---:|---:|
+| baseline | 2024_plus | 215 | 35 | 16.3% | 3052.75 | 14.20 |
+| body_p75_and_entry_le_8m | 2024_plus | 69 | 15 | 21.7% | 2065.30 | 29.93 |
+| range_p75_and_entry_le_8m | 2024_plus | 47 | 12 | 25.5% | 1762.65 | 37.50 |
+| before_1130 | 2024_plus | 214 | 35 | 16.4% | 3057.10 | 14.29 |
+| after_1400 | 2024_plus | 0 | 0 | nan% | 0.00 | nan |
+| before_1130_body_p75 | 2024_plus | 89 | 20 | 22.5% | 2630.05 | 29.55 |
+| after_1400_body_p75 | 2024_plus | 0 | 0 | nan% | 0.00 | nan |
+| baseline | pre_2024 | 951 | 115 | 12.1% | 6396.60 | 6.73 |
+| body_p75_and_entry_le_8m | pre_2024 | 252 | 48 | 19.0% | 3036.05 | 12.05 |
+| range_p75_and_entry_le_8m | pre_2024 | 200 | 34 | 17.0% | 2523.25 | 12.62 |
+| before_1130 | pre_2024 | 943 | 114 | 12.1% | 6445.00 | 6.83 |
+| after_1400 | pre_2024 | 2 | 1 | 50.0% | 2.20 | 1.10 |
+| before_1130_body_p75 | pre_2024 | 374 | 67 | 17.9% | 4828.75 | 12.91 |
+| after_1400_body_p75 | pre_2024 | 1 | 1 | 100.0% | 10.45 | 10.45 |
+
+Read: body-P75 + entry within 8 minutes is a stronger quality filter than entry timing alone and keeps about a third of campaigns. Session-wise, most trades already occur before 11:30; after-14:00 breakouts are sparse and historically negative, so PM breakout filtering is plausible but sample size is tiny.

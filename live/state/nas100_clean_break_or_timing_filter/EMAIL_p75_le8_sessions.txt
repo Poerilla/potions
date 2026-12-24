@@ -1,0 +1,25 @@
+NAS100 clean-break P75 + <=8m / NY session diagnostic
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+P75/body + entry<=8m:
+                           filter    n  kept_frac  wins  losses  win_rate  net_usd   avg_net  net_lift_vs_base  avg_lift_vs_base
+                         baseline 1166   1.000000   150    1016  0.128645  9449.35  8.104074              0.00          0.000000
+                      entry_le_8m  825   0.707547   113     712  0.136970  6894.55  8.357030          -2554.80          0.252957
+                         body_p75  465   0.398799    88     377  0.189247  7453.90 16.029892          -1995.45          7.925819
+                        range_p75  351   0.301029    61     290  0.173789  5020.00 14.301994          -4429.35          6.197921
+         body_p75_and_entry_le_8m  321   0.275300    63     258  0.196262  5101.35 15.892056          -4348.00          7.787982
+        range_p75_and_entry_le_8m  247   0.211835    46     201  0.186235  4285.90 17.351822          -5163.45          9.247748
+range_or_body_p75_and_entry_le_8m  377   0.323328    65     312  0.172414  3987.05 10.575729          -5462.30          2.471656
+
+NY session windows:
+               filter    n  kept_frac  wins  losses  win_rate  net_usd   avg_net  net_lift_vs_base  avg_lift_vs_base
+          before_1130 1157   0.992281   149    1008  0.128781  9502.10  8.212705             52.75          0.108632
+         1130_to_1400    7   0.006003     0       7  0.000000   -54.95 -7.850000          -9504.30        -15.954074
+           after_1400    2   0.001715     1       1  0.500000     2.20  1.100000          -9447.15         -7.004074
+ before_1130_body_p75  463   0.397084    87     376  0.187905  7458.80 16.109719          -1990.55          8.005645
+  after_1400_body_p75    1   0.000858     1       0  1.000000    10.45 10.450000          -9438.90          2.345926
+before_1130_range_p75  349   0.299314    60     289  0.171920  5017.40 14.376504          -4431.95          6.272431
+ after_1400_range_p75    1   0.000858     1       0  1.000000    10.45 10.450000          -9438.90          2.345926
+
+Research only; no replay rerun or demo changes.
