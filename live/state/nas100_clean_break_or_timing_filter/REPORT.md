@@ -93,3 +93,23 @@ These are simple exclusions rather than narrow cherry-picked windows.
 | keep_0_45 | 1133 | 148 | 13.1% | 9397.05 | 8.29 | -52.30 | 0.19 |
 
 Practical read: excluding entries **20-30 minutes after OR completion** is the least invasive timing-only idea from this pass. It removed 55 campaigns, only 1 winner, and lifted historical net by $553.45. This is too small and too selected to use directly, but it is worth freezing as a prospective diagnostic filter.
+
+## First 2m59s after OR filter
+
+Rule tested: keep only first entries with `entry_delay_min <= 2.9833`, i.e. entries before 09:48:00 NY when the OR completes at 09:45. In this tape timestamps are minute-granular, so this keeps entries at 09:45, 09:46, and 09:47, and excludes 09:48.
+
+| filter | n | kept | wins | losses | win rate | net | avg net | net lift | avg lift |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 1166 | 100.0% | 150 | 1016 | 12.9% | 9449.35 | 8.10 | 0.00 | 0.00 |
+| keep_first_2m59s | 553 | 47.4% | 77 | 476 | 13.9% | 4121.30 | 7.45 | -5328.05 | -0.65 |
+
+Era split:
+
+| filter | era | n | kept | wins | win rate | net | avg net |
+|---|---|---:|---:|---:|---:|---:|---:|
+| baseline | 2024_plus | 215 | 100.0% | 35 | 16.3% | 3052.75 | 14.20 |
+| keep_first_2m59s | 2024_plus | 98 | 45.6% | 16 | 16.3% | 930.05 | 9.49 |
+| baseline | pre_2024 | 951 | 100.0% | 115 | 12.1% | 6396.60 | 6.73 |
+| keep_first_2m59s | pre_2024 | 455 | 47.8% | 61 | 13.4% | 3191.25 | 7.01 |
+
+Read: the first-2m59s filter improves win rate and average net, but cuts the book to 47.4% of campaigns and lowers total historical net by $5328.05. It is useful as a candidate defensive/quality lens, not as a standalone total-PnL improvement from this tape.

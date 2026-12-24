@@ -1,0 +1,9 @@
+NAS100 clean-break first-2m59s timing filter
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+Baseline: n=1166, win rate 12.9%, net $9449.35, avg $8.10.
+First 2m59s: n=553, kept 47.4%, win rate 13.9%, net $4121.30, avg $7.45.
+Net lift vs baseline: $-5328.05; avg lift: $-0.65.
+
+Interpretation: improves selectivity/avg but reduces total net; selection-conditioned research candidate only.
