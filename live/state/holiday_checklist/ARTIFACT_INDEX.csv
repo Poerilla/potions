@@ -1,0 +1,9 @@
+artifact_id,task_id,artifact_type,path,exists,provenance_status,notes
+ART-MTF-PROGRESS,HC-07,progress,live/state/mtf_entry_research/PROGRESS.json,yes,present_unverified,Active MTF progress counter
+ART-MTF-RUN-COMPLETE,HC-07,completion_marker,live/state/mtf_entry_research/RUN_COMPLETE.json,no,missing,Pass-1 completion marker
+ART-MTF-PROGRAMME,HC-07,programme,live/state/mtf_entry_research/PROGRAMME.md,yes,present_unverified,Programme order and remaining families
+ART-MTF-JOB-LEDGER,HC-07,ledger,live/state/mtf_entry_research/JOB_LEDGER.csv,yes,present_unverified,Registered MTF jobs
+ART-PLATFORM,HC-01,platform_doc,live/Platform.md,yes,present_unverified,Research execution contract reference
+ART-AUDIT-TRACKER,HC-01,audit_doc,data/docs/AUDIT_TRACKER.md,yes,present_unverified,Audit and known-answer tracker
+ART-DSR,HC-01,ledger,data/validation/dsr_trial_ledger.csv,yes,present_unverified,DSR trial ledger
+ART-BROKER-RUN-LEDGER,HC-01,ledger,data/validation/broker_run_ledger.csv,yes,present_unverified,Broker-like run ledger

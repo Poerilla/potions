@@ -1,0 +1,18 @@
+task_id,depends_on,dependency_type,required_state,notes
+HC-02,HC-01,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-03,HC-02,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-04,HC-03,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-05,HC-01,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-06,HC-05,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-08,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-08,HC-09,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-09,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-10,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-10,HC-09,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-11,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-11,HC-09,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-12,HC-01,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-12,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-12,HC-09,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-13,HC-07,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
+HC-13,HC-09,research_prerequisite,COMPLETE_OR_BANKED,Dependency must be reconciled or explicitly banked before this task launches Engine work.
