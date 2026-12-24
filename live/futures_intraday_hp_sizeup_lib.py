@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 
 from .fx_v2b_london_ungated import REPO
+from .hp_catalog.features import annotate_catalog
+from .hp_catalog.registry import CATALOG_CONDITION_COLS, CATALOG_FAMILY
 from .replay_audit import POINT_VALUES
 
 NY = "America/New_York"
@@ -87,7 +89,7 @@ FUTURES_CONDITION_COLS: List[Tuple[str, str]] = [
     ("w_atr_align", "Weekly ATR trend vs trade"),
 ]
 
-CONDITION_COLS = CARRY_CONDITION_COLS + FUTURES_CONDITION_COLS
+CONDITION_COLS = CARRY_CONDITION_COLS + FUTURES_CONDITION_COLS + list(CATALOG_CONDITION_COLS)
 
 COND_COL: Dict[str, str] = {title: col for col, title in CONDITION_COLS}
 
@@ -121,7 +123,7 @@ CAUSAL_LIVE_READY = {
     "Monthly OR direction",
     "Prior quarter type",
     "Weekly ATR trend vs trade",
-}
+} | {title for _col, title in CATALOG_CONDITION_COLS}
 NEEDS_LIVE_PROXY = {
     "ATR14 quartile",  # static within-book cut in research; live needs rolling
     "ATR causal rolling percentile",  # computed here with rolling; keep proxy tag for audit
@@ -1456,6 +1458,11 @@ def annotate_campaigns(campaigns: pd.DataFrame, symbol: str) -> pd.DataFrame:
     df["base_mae_proxy"] = df["base_stress_proxy"]
 
     # Drop helpers
+    try:
+        df = annotate_catalog(df, sym, tf="1h")
+    except Exception as exc:
+        df["catalog_annotate_error"] = str(exc)
+
     drop_cols = [c for c in df.columns if c.startswith("_")]
     return df.drop(columns=drop_cols, errors="ignore")
 
@@ -1495,6 +1502,8 @@ def feature_family(condition: str) -> str:
         "Prior quarter type": "htf_quarter",
         "Weekly ATR trend vs trade": "htf_weekly_trend",
     }
+    if condition in CATALOG_FAMILY:
+        return CATALOG_FAMILY[condition]
     return mapping.get(condition, "other")
 
 

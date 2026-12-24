@@ -1,0 +1,27 @@
+---
+description: On every potions session start or resume, re-arm MTF 30-minute monitoring unless the programme is done
+alwaysApply: true
+---
+
+# MTF 30-minute monitor on session resume
+
+At the start of every potions session or resume, **without waiting to be asked**, check the Comprehensive Multi-Timeframe Entry Strategy Research Programme. Skip only when it is fully done.
+
+Hub: `live/state/mtf_entry_research/`
+
+Done only when both are true:
+- `RUN_COMPLETE.json` exists for the current job
+- `PROGRAMME.md` shows the remaining families finished (daily P75, remaining hourly P75, yearly ORB, plain V2B, filtered V2B, monthly ORB H1, monthly ORB M1 high-churn, expanded catalog)
+
+If not done:
+
+1. Inspect the current driver (`pgrep -af live.mtf_entry_research`), `pass1.pid`, `run.log`, `PROGRESS.json`, `states/*/metrics.json`, and `RUN_COMPLETE.json`.
+2. Never launch two `live.mtf_entry_research` drivers. If one is alive, leave it.
+3. If the 30-minute loop is missing, start exactly one local loop with sentinel `AGENT_LOOP_TICK_mtf_entry_run` and `sleep 1800`. Reuse the existing monitor/restart prompt. Do not start a second loop if `AGENT_LOOP_TICK_mtf_entry_run` is already running.
+4. If the driver is dead and the programme is unfinished, restart detached with `nohup`, `PYTHONUNBUFFERED=1`, `PYTHONPATH=/home/tester/hsm:/home/tester/hsm/potions/v20-python/src`, stdout/stderr appended to hub `run.log`:
+   `python3 -u -m live.mtf_entry_research --pilot xauusd_hourly_p75 --email --workers 1 --screen e1r0`
+   Resume is safe: cache is reused, `metrics.json` books are skipped, incomplete state dirs are rebuilt.
+5. After Pass-1 finishes, continue the programme in documented order. Research only: no live, demo, daemon, or funding changes.
+6. Give a one-line status, then continue the user's request.
+
+On each 30-minute tick, follow the same checks. Stop the loop only when the programme is done.

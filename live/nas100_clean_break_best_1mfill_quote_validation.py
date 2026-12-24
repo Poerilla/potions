@@ -220,7 +220,13 @@ def write_timing_audit(state_root: Path, output_path: Path) -> Dict[str, int]:
     }
 
 
-def run_validation(max_sessions: Optional[int], half_spread_ticks: float) -> ValidationResult:
+def run_validation(
+    max_sessions: Optional[int],
+    half_spread_ticks: float,
+    safety_stop: bool = False,
+    or_width_filter: bool = False,
+    allowed_session_dates: Optional[Iterable[str]] = None,
+) -> ValidationResult:
     HUB.mkdir(parents=True, exist_ok=True)
     state_root = HUB / "states" / STRATEGY_ID
     if state_root.exists():
@@ -244,6 +250,9 @@ def run_validation(max_sessions: Optional[int], half_spread_ticks: float) -> Val
             "max_pyramid_qty": DEPLOYMENT_MAX_RESEARCH_UNITS,
             "deployment_live_size_mult": 10,
             "deployment_live_max_contracts": 30,
+            "pyramid_safety_stop": bool(safety_stop),
+            "use_or_width_normal_filter": bool(or_width_filter),
+            "research_session_date_filter_count": len(set(allowed_session_dates or [])),
         }
     )
     instance = StrategyInstance(
@@ -273,6 +282,9 @@ def run_validation(max_sessions: Optional[int], half_spread_ticks: float) -> Val
     )
 
     bars_1m = load_nas100_1m(max_sessions=max_sessions)
+    allowed_dates = {str(x) for x in (allowed_session_dates or [])}
+    if allowed_dates:
+        bars_1m = bars_1m[bars_1m["session_day"].isin(allowed_dates)].copy()
     audit_bars: List[AuditBar] = []
     signal_delivery_rows: List[Dict[str, Any]] = []
     signal_bars = 0
@@ -378,6 +390,9 @@ def run_validation(max_sessions: Optional[int], half_spread_ticks: float) -> Val
             "frozen_variant": VARIANT_NAME,
             "validation_type": "finer_1m_fill_proxy_quote_replay",
             "max_sessions": max_sessions,
+            "use_or_width_normal_filter": bool(or_width_filter),
+            "or_width_contract": "trailing-60 native 09:30-09:45 middle-third; warmup fail-closed",
+            "session_date_filter_count": len(allowed_dates),
         },
     )
     return result
@@ -417,6 +432,7 @@ def write_outputs(result: ValidationResult, config: Dict[str, Any], state_root: 
         "## Frozen candidate",
         "",
         "- Candidate: `%s`." % VARIANT_NAME,
+        "- Native OR-width filter: `%s`." % ("on" if config.get("use_or_width_normal_filter") else "off"),
         "- Deployment exposure: max %d research units (10x live sizing = hard cap 30)."
         % DEPLOYMENT_MAX_RESEARCH_UNITS,
         "- Source family: clean-break pyramid trail sizing validation.",
@@ -500,7 +516,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-sessions", type=int, default=None)
     ap.add_argument("--synthetic-half-spread-ticks", type=float, default=0.5)
+    ap.add_argument("--safety-stop", action="store_true", help="pyramid_safety_stop at OR low until trail arms")
+    ap.add_argument(
+        "--or-width-filter",
+        action="store_true",
+        help="sit out sessions whose causal trailing-60 native OR width is not the middle third",
+    )
+    ap.add_argument("--hub", default="", help="override output hub (keeps the frozen baseline hub intact)")
     args = ap.parse_args()
+    global HUB
+    if args.hub:
+        HUB = (REPO / args.hub).resolve()
     rid = begin_run(
         run_class="broker_like",
         variant_slug=STRATEGY_ID,
@@ -513,11 +539,18 @@ def main() -> None:
             "validation": "1m fill proxy quote replay",
             "max_sessions": args.max_sessions,
             "synthetic_half_spread_ticks": args.synthetic_half_spread_ticks,
+            "pyramid_safety_stop": bool(args.safety_stop),
+            "use_or_width_normal_filter": bool(args.or_width_filter),
         },
         notes="Validation run for frozen NAS100 clean-break best-N/S candidate; no new parameter selection.",
     )
     try:
-        result = run_validation(args.max_sessions, args.synthetic_half_spread_ticks)
+        result = run_validation(
+            args.max_sessions,
+            args.synthetic_half_spread_ticks,
+            safety_stop=args.safety_stop,
+            or_width_filter=args.or_width_filter,
+        )
         complete_run(
             rid,
             net_usd=result.net_usd,
@@ -539,6 +572,7 @@ def main() -> None:
                 "market_close_fills_before_activation": result.market_close_fills_before_activation,
                 "entry_fills_at_or_before_activation": result.entry_fills_at_or_before_activation,
                 "synthetic_half_spread_ticks": args.synthetic_half_spread_ticks,
+                "use_or_width_normal_filter": bool(args.or_width_filter),
             },
             notes="Completed NAS100 clean-break 5m signal / 1m fill validation.",
         )

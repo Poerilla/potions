@@ -52,6 +52,9 @@ _OANDA_PROTECTIVE_ORDER_TYPES = frozenset(
         "GUARANTEED_STOP_LOSS",
     }
 )
+# Standalone exits from these plugins must never open the opposite side if the
+# position is already gone when they trigger (e.g. daemon down after a target fill).
+_REDUCE_ONLY_FILL_REASON_PREFIXES = ("v2b_clean_break_",)
 _OANDA_ENTRY_ORPHAN_ORDER_TYPES = frozenset(
     {
         "LIMIT",
@@ -1645,6 +1648,19 @@ class OandaBroker(BaseBroker):
         if hasattr(changes, "dict"):
             changes = changes.dict()
         fills: List[Fill] = []
+        # A FILL transaction may carry only OANDA's orderID, while the sibling
+        # ordersFilled row carries our clientExtensions.id. Index that pair before
+        # processing transactions so the fill reaches Engine and strategy state.
+        for raw_order in changes.get("ordersFilled") or []:
+            if hasattr(raw_order, "dict"):
+                raw_order = raw_order.dict()
+            local_id = str(raw_order.get("clientOrderID") or "")
+            extensions = raw_order.get("clientExtensions")
+            if not local_id and isinstance(extensions, dict):
+                local_id = str(extensions.get("id") or "")
+            remote_id = str(raw_order.get("id") or raw_order.get("orderID") or "")
+            if local_id and remote_id:
+                self._oanda_order_ids[local_id] = remote_id
         # FILL transactions first. OANDA often includes the same fill in both
         # ordersFilled (status=FILLED) and transactions. If we mark the local
         # order filled from ordersFilled first, on_fill raises terminal-local
@@ -1671,6 +1687,28 @@ class OandaBroker(BaseBroker):
                 if hasattr(raw_order, "dict"):
                     raw_order = raw_order.dict()
                 self.on_order_status(dict(raw_order, type="order_status"))
+        local_fill_order_ids = {
+            str(row.get("broker_order_id") or "") for row in self.store.read_table("fills")
+        }
+        for raw_order in changes.get("ordersFilled") or []:
+            if hasattr(raw_order, "dict"):
+                raw_order = raw_order.dict()
+            raw_order = dict(raw_order)
+            local_id = str(raw_order.get("clientOrderID") or "")
+            extensions = raw_order.get("clientExtensions")
+            if not local_id and isinstance(extensions, dict):
+                local_id = str(extensions.get("id") or "")
+            if not local_id or local_id in local_fill_order_ids:
+                continue
+            event = {
+                "event": "filled_order_without_local_fill",
+                "broker_order_id": local_id,
+                "oanda_order_id": str(raw_order.get("id") or raw_order.get("orderID") or ""),
+                "filling_transaction_id": str(raw_order.get("fillingTransactionID") or ""),
+            }
+            self._emit_order_event(event)
+            if self.supervisor is not None:
+                self.supervisor.freeze_entries("oanda_filled_order_without_local_fill", event)
         for raw_trade in changes.get("tradesOpened") or []:
             if hasattr(raw_trade, "dict"):
                 raw_trade = raw_trade.dict()
@@ -2008,6 +2046,8 @@ class OandaBroker(BaseBroker):
         )
         if remaining < 0:
             remaining = abs(remaining)
+        if status == "filled":
+            remaining = 0
         updated = replace(order, status=status, remaining_quantity=remaining, updated_at=utc_now_iso())
         self._orders_cache[broker_order_id] = updated
         if status in {"submitted", "partially_filled", "working", "pendingnew"}:
@@ -2183,12 +2223,15 @@ class OandaBroker(BaseBroker):
             tif = oanda_tif(tif_key)
         else:
             tif = oanda_tif(intent.tif or "GTC")
+        position_fill = "DEFAULT"
+        if intent.reduce_only and str(intent.reason or "").startswith(_REDUCE_ONLY_FILL_REASON_PREFIXES):
+            position_fill = "REDUCE_ONLY"
         body: Dict[str, Any] = {
             "type": order_type,
             "instrument": self.get_active_contract(order.instrument),
             "units": str(units),
             "timeInForce": tif,
-            "positionFill": "DEFAULT",
+            "positionFill": position_fill,
             "clientExtensions": {
                 "id": order.broker_order_id[:128],
                 "tag": order.strategy_id[:128],

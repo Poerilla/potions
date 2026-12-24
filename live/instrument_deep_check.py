@@ -211,16 +211,20 @@ def load_campaigns_from_fills(paths: BookPaths) -> pd.DataFrame:
     entry_reasons = {"entry", "runner_entry", "add"}
     rows = []
     for trade_id, group in fills.sort_values("ts").groupby("trade_id"):
-        # Prefer side for pyramid books (adds are buys, not exits).
-        buys = group[group["side"].astype(str).str.lower() == "buy"]
-        sells = group[group["side"].astype(str).str.lower() == "sell"]
-        if buys.empty and sells.empty:
-            # Legacy fallback: reason tags
-            entries = group[group["reason"].astype(str).isin(entry_reasons)]
+        # Prefer reason tags so short entries (sell) and short exits (buy) stay intact.
+        # Fall back to side only when a tape has no entry-reason rows.
+        tagged_entries = group[group["reason"].astype(str).isin(entry_reasons)]
+        if not tagged_entries.empty:
+            entries = tagged_entries
             exits = group[~group["reason"].astype(str).isin(entry_reasons)]
         else:
-            entries = buys
-            exits = sells
+            buys = group[group["side"].astype(str).str.lower() == "buy"]
+            sells = group[group["side"].astype(str).str.lower() == "sell"]
+            first_side = str(group.iloc[0]["side"]).lower() if not group.empty else "buy"
+            if first_side == "sell":
+                entries, exits = sells, buys
+            else:
+                entries, exits = buys, sells
         if entries.empty or exits.empty:
             continue
         entry = entries.iloc[0]

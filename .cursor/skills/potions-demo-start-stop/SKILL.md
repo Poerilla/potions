@@ -32,6 +32,7 @@ CFG=/home/tester/hsm/potions/live/demo/oanda_account_configs
 | `usdjpy_asia_range_london_oanda` | `-004` | `demo-usdjpy-asia-range-oanda` | `usdjpy_asia_range_004.json` | 03:00–11:59 |
 | `usdjpy_monday_or_ungated_oanda` | `-005` | `demo-usdjpy-monday-or-oanda` | `usdjpy_monday_or_005.json` | Mon OR; Tue–Fri; flat Fri 15:59 |
 | `usdjpy_monthly_orb_fbo_oanda` | `-006` | `demo-usdjpy-monthly-fbo-oanda` | `usdjpy_monthly_fbo_006.json` | multi-day |
+| `nas100_v2b_normal_width_oanda` | `-006` | `demo-nas100-v2b-normal-width-oanda` | `nas100_v2b_normal_width_006.json` | RTH 09:30-15:59; **do not start while pricing 403** |
 | yearly ORB | `-002` | `demo-yearly-orb-oanda` | — | multi-month |
 
 `-001` stays dormant. The owner of each account+instrument is listed in `live/demo/oanda_account_ownership.json`, and `TOP3_ACCOUNT_MAP.md` explains it.
@@ -46,6 +47,9 @@ python3 -c "from pathlib import Path; from potions.live.demo.singleton import br
 - Restart only when the account is **flat** with **0 pending orders**, and outside the book's trading window. Exception: the session is already `done` in `state/strategy_state.csv` and the account is flat.
 - If the book has an open trade, wait, or queue the restart with `--when-flat` (below). Never bounce mid-trade unless the user says so.
 - If the audit shows an `ALARM`, report it and let the user decide what to stop. Don't kill anything on your own.
+- For `nas100_v2b_normal_width_oanda`, require account-wide flatness and a
+  NAS100 pricing-stream HTTP 200 before first start. A 403 is a hard launch
+  block even when account details and candle history work.
 
 ## 2. Restart (normal case: code change, config change, stale process)
 
@@ -80,11 +84,28 @@ $CLI demo-usdjpy-asia-range-oanda --daemon --oanda-config "$CFG/usdjpy_asia_rang
 1. `$CLI demo-singleton-audit --no-email` shows every book `lock=True` and no `ALARM`.
 2. `PROGRESS.log` should contain, in order: `SINGLETON claimed … routes_orders=True`, `STARTED`, `OANDA reconcile … open_orders=0 positions=0` (when flat), `containment bootstrap … ok=True`, `STREAM connected status=200`, then a heartbeat. One or two `stream_open … 401` lines that end in `STREAM connected` are a known transient.
 3. `tr '\0' ' ' </proc/<pid>/cmdline` shows the correct `--oanda-config` account.
+4. **PID registry** (mandatory): `$CLI demo-sync-pids` (or confirm `demo-restart` / `--daemon` spawn already printed `pid registry synced`). Then verify the new pid is written in **all** of:
+   - `live/demo/<book>/pidfile` (OS source of truth)
+   - `live/demo/<book>/RUN_META.json` → `pid` / `previous_pid` / `started_at`
+   - `live/demo/oanda_account_configs/*_META.json` for that book → `pid`, `previous_pid`, `daemon_status=RUNNING`
+   - `live/demo/RUNNING_DAEMONS.json` inventory (`alive=true` for that book)
 
 ## 6. Record
 
-- Add a line to `live/PROGRESS.log` (book, old→new pid, reason). Add to `live/demo/ADHERENCE_ISSUES.md` if it fixed an issue.
-- Email a short summary (`potions-job-email`) and add a ledger row (`potions-run-ledger`, `run_class="audit"`) when the restart was part of a fix or rollout.
+- Add a line to `live/PROGRESS.log` (book, **old→new pid**, reason). Add to `live/demo/ADHERENCE_ISSUES.md` if it fixed an issue.
+- Email a short summary (`potions-job-email`) and add a ledger row (`potions-run-ledger`, `run_class="audit"`) when the restart was part of a fix or rollout. Ledger `meta` must include `{old,new}` pids per book.
+- After **stop**, run `$CLI demo-sync-pids --book <book> --reason stop` so META / `RUNNING_DAEMONS.json` flip off `RUNNING` (do not leave a dead pid in META).
+
+## PID stores (do not invent a fifth)
+
+| Store | Who writes | Agent rule |
+|---|---|---|
+| `<book>/pidfile` | runtime / `demo-restart` | Never hand-edit; never delete to “fix” a start |
+| `<book>/RUN_META.json` | runtime on start; `sync_pid_registry` | Read for `started_at` / account |
+| `oanda_account_configs/*_META.json` | `sync_pid_registry` (requires `"demo": "<book>"`) | Keep `demo` field accurate; superseded META use `"status":"superseded"` so sync skips them |
+| `RUNNING_DAEMONS.json` | `sync_pid_registry` / `demo-sync-pids` | Operator inventory; refresh after every start/stop/restart |
+
+`demo-restart` and OANDA `--daemon` spawn call `sync_pid_registry` automatically. If a book uses a custom spawn path, call `$CLI demo-sync-pids --book <book>` before you finish.
 
 ## Never
 

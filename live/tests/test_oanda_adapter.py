@@ -395,6 +395,133 @@ def test_apply_account_changes_orders_filled_before_fill_tx_still_returns_fill()
         tmp.cleanup()
 
 
+def test_apply_account_changes_maps_fill_from_sibling_orders_filled_row():
+    """Recover a fill when ORDER_FILL has only OANDA's orderID.
+
+    Regression: Monday OR 2026-11-25 marked DD50 filled with 200k remaining,
+    omitted fills.csv, and left the replacement target locally armed.
+    """
+    tmp, store = make_store()
+    try:
+        broker = OandaBroker(
+            store,
+            config=OandaConfig(env="practice", account_id="101-002-39860312-005"),
+            allow_live_routing=False,
+        )
+        intent = OrderIntent.create(
+            strategy_id="usdjpy_monday_or",
+            trade_id="trade-1",
+            instrument="USDJPY",
+            account_mode="paper",
+            side="buy",
+            order_type="stop",
+            quantity=200000,
+            stop_price=159.08075,
+            reason="dd50",
+            bracket_role="dd50",
+            reduce_only=True,
+            requires_verification=False,
+        )
+        order = broker.submit_order_intent(intent)
+        fills = broker.apply_account_changes(
+            {
+                "lastTransactionID": "209",
+                "changes": {
+                    "ordersFilled": [
+                        {
+                            "id": "208",
+                            "clientExtensions": {"id": order.broker_order_id},
+                            "state": "FILLED",
+                            "units": "200000",
+                            "fillingTransactionID": "209",
+                        }
+                    ],
+                    "transactions": [
+                        {
+                            "type": "ORDER_FILL",
+                            "id": "209",
+                            "orderID": "208",
+                            "units": "200000",
+                            "price": "159.081",
+                            "instrument": "USD_JPY",
+                            "time": "2026-11-25T18:25:30Z",
+                        }
+                    ],
+                },
+            }
+        )
+
+        assert len(fills) == 1
+        assert fills[0].broker_order_id == order.broker_order_id
+        assert fills[0].reason == "dd50"
+        assert fills[0].quantity == 200000
+        updated = broker._get_order(order.broker_order_id)
+        assert updated.status == "filled"
+        assert updated.remaining_quantity == 0
+        assert len(store.read_table("fills")) == 1
+    finally:
+        tmp.cleanup()
+
+
+def test_apply_account_changes_flags_filled_order_without_fill_transaction():
+    tmp, store = make_store()
+    try:
+        supervisor = RuntimeSupervisor(store)
+        broker = OandaBroker(
+            store,
+            config=OandaConfig(env="practice", account_id="101-002-39860312-005"),
+            allow_live_routing=False,
+            supervisor=supervisor,
+        )
+        intent = OrderIntent.create(
+            strategy_id="usdjpy_monday_or",
+            trade_id="trade-1",
+            instrument="USDJPY",
+            account_mode="paper",
+            side="buy",
+            order_type="stop",
+            quantity=200000,
+            stop_price=159.08075,
+            reason="dd50",
+            bracket_role="dd50",
+            reduce_only=True,
+            requires_verification=False,
+        )
+        order = broker.submit_order_intent(intent)
+        fills = broker.apply_account_changes(
+            {
+                "lastTransactionID": "209",
+                "changes": {
+                    "ordersFilled": [
+                        {
+                            "id": "208",
+                            "clientExtensions": {"id": order.broker_order_id},
+                            "state": "FILLED",
+                            "units": "200000",
+                            "fillingTransactionID": "209",
+                        }
+                    ],
+                    "transactions": [],
+                },
+            }
+        )
+
+        assert fills == []
+        updated = broker._get_order(order.broker_order_id)
+        assert updated.status == "filled"
+        assert updated.remaining_quantity == 0
+        events_path = Path(tmp.name) / "events" / "oanda_order_events.jsonl"
+        events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+        assert any(
+            event.get("event") == "filled_order_without_local_fill"
+            and event.get("broker_order_id") == order.broker_order_id
+            for event in events
+        )
+        assert supervisor.status().mode == "entry_frozen"
+    finally:
+        tmp.cleanup()
+
+
 def test_on_fill_recovers_when_local_already_marked_filled_without_fills_csv():
     tmp, store = make_store()
     try:
@@ -1276,5 +1403,34 @@ def test_apply_account_changes_refreshes_owned_positions_when_trades_closed_omit
         )
         assert broker.reconcile_positions() == []
         assert store.read_table("positions") == []
+    finally:
+        tmp.cleanup()
+
+
+def test_oanda_clean_break_exits_use_reduce_only_position_fill():
+    tmp, store = make_store()
+    try:
+        config = OandaConfig(account_id="101-002-39860312-003", instrument_map={"NAS100": "NAS100_USD"})
+        broker = OandaBroker(store, config=config)
+
+        def payload(reason):
+            intent = OrderIntent.create(
+                strategy_id="s1",
+                trade_id="t1",
+                instrument="NAS100",
+                account_mode="paper",
+                side="sell",
+                order_type="stop",
+                quantity=10,
+                stop_price=27551.1,
+                reason=reason,
+                requires_verification=False,
+                reduce_only=True,
+                bracket_role="safety_stop",
+            )
+            return broker.order_intent_to_oanda_order(intent, broker.submit_order_intent(intent))
+
+        assert payload("v2b_clean_break_safety_stop")["positionFill"] == "REDUCE_ONLY"
+        assert payload("protective_stop")["positionFill"] == "DEFAULT"
     finally:
         tmp.cleanup()

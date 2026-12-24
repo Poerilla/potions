@@ -1,7 +1,8 @@
-"""US30 Monday OR Phase 2 primary — OANDA practice demo.
+"""US30 Monday OR fib70 continuation — OANDA practice demo.
 
-Tracker / Phase 2 default: ``M3_S3_R2`` (``monday_or_breakout``), N/S ≈ 1.85 half-size + Sep skip.
-Artifacts: ``live/demo/us30_monday_or_m3_s3_r2_half_oanda/``.
+Audited integrated book: main 2/1/1, shifted 4/2/2, max three primary
+entries, July/October and Tuesday skips, prior-week fib0.70 touch gate.
+Artifacts: ``live/demo/us30_monday_fib70_cont_oanda/``.
 
 Streams practice prices, aggregates 1m → 15m (left-labeled like research), routes
 real practice orders via ``OandaBroker``. Local CSVs mirror Account Changes.
@@ -15,7 +16,7 @@ import signal
 import socket
 import sys
 import time
-from datetime import time as dt_time
+from datetime import datetime, timedelta, time as dt_time, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -24,7 +25,6 @@ import pytz
 from ..broker import DEFAULT_TICK_SIZE
 from ..engine import Engine
 from ..models import Bar, StrategyInstance, as_row, utc_now_iso
-from ..monday_or_phase2_tags import PAIR_PHASE2_DEFAULT, plugin_config
 from ..oanda import (
     DEFAULT_PRIMARY_ACCOUNT,
     FifteenMinuteBarAggregator,
@@ -38,6 +38,7 @@ from ..oanda import (
 )
 from ..store import FlatFileStore
 from ..verification import SpoofVerificationProvider
+from ..strategies.monday_or_fib_continuation import MondayOrFibContinuationStrategy
 from . import next_stream_backoff
 from . import demo_run_root
 from .oanda_v2b_ungated_common import (
@@ -69,9 +70,9 @@ from .oanda_daemon_reconcile import (
 from .singleton import EXIT_REFUSED, claim_runtime
 
 INSTRUMENT = "US30"
-STRATEGY_ID = "us30_monday_or_m3_s3_r2_half_oanda"
-RUN_DIRNAME = "us30_monday_or_m3_s3_r2_half_oanda"
-PHASE2_TAG = PAIR_PHASE2_DEFAULT["US30"]  # M3_S3_R2
+STRATEGY_ID = "us30_monday_fib70_cont_oanda"
+RUN_DIRNAME = "us30_monday_fib70_cont_oanda"
+PHASE2_TAG = "M3_S3_R2_FIB70_CONT"
 TICK = 0.1
 CLI_COMMAND = "demo-us30-monday-or-oanda"
 NY = pytz.timezone("America/New_York")
@@ -83,18 +84,33 @@ def default_output_root() -> Path:
 
 
 def strategy_config_payload() -> Dict[str, Any]:
-    payload = plugin_config(TICK, PHASE2_TAG, pair="US30")
-    payload.update(
-        {
-            "phase2_tag": PHASE2_TAG,
-            "week_end_flatten": "15:59",
-            "paper_only": False,
-            "oanda_routing": True,
-            "signal_price": "mid",
-            "fill_price": "oanda",
-        }
-    )
-    return payload
+    return {
+        "tick_size": TICK,
+        "entry_qty": 2,
+        "dd30_qty": 1,
+        "dd50_qty": 1,
+        "shifted_entry_qty": 4,
+        "shifted_dd30_qty": 2,
+        "shifted_dd50_qty": 2,
+        "reward_R": 2.0,
+        "dd30_frac": 0.30,
+        "dd50_frac": 0.50,
+        "max_trades_per_week": 3,
+        "skip_both_opposed": True,
+        "shifted_primary": True,
+        "obv_ma": 20,
+        "skip_entry_months": [7, 10],
+        "skip_entry_weekdays": [1],
+        "fib_fraction": 0.70,
+        "fib_gate_mode": "touch",
+        "full_session_features": True,
+        "phase2_tag": PHASE2_TAG,
+        "week_end_flatten": "15:59",
+        "paper_only": False,
+        "oanda_routing": True,
+        "signal_price": "mid",
+        "fill_price": "oanda",
+    }
 
 
 def write_run_meta(output_root: Path, *, config: OandaConfig) -> Dict[str, Any]:
@@ -104,7 +120,7 @@ def write_run_meta(output_root: Path, *, config: OandaConfig) -> Dict[str, Any]:
         "pid": os.getpid(),
         "hostname": socket.gethostname(),
         "strategy_id": STRATEGY_ID,
-        "strategy_type": "monday_or_breakout",
+        "strategy_type": "monday_or_fib_continuation",
         "phase2_tag": PHASE2_TAG,
         "instrument": INSTRUMENT,
         "oanda_instrument": config.symbol_for(INSTRUMENT),
@@ -125,8 +141,8 @@ def write_run_meta(output_root: Path, *, config: OandaConfig) -> Dict[str, Any]:
         "oanda_stream_url": config.stream_url,
         "output_root": str(output_root),
         "state_root": str(state_root_for(output_root)),
-        "tracker": "STRATEGY_TRACKER Monday OR FX + monday_or_sizing_sweep_broker US30 #1 M3_S3_R2 N/S 8.20",
-        "note": "OANDA practice Monday OR: 15m candles from quote stream; real practice orders; Fri 15:59 ET EOW chart pack.",
+        "tracker": "US30 Monday OR fib70 integrated audit 2026-12-18; fib700_touch N/S 4.07",
+        "note": "OANDA practice integrated fib70 continuation; completed full-session M15 gate, RTH Monday OR decisions, Friday 15:59 ET flatten.",
     }
     output_root.mkdir(parents=True, exist_ok=True)
     run_meta_path(output_root).write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -144,7 +160,7 @@ def bootstrap_store(output_root: Path) -> FlatFileStore:
         as_row(
             StrategyInstance(
                 strategy_id=STRATEGY_ID,
-                strategy_type="monday_or_breakout",
+                strategy_type="monday_or_fib_continuation",
                 version="v1",
                 instrument=INSTRUMENT,
                 broker_instrument=INSTRUMENT,
@@ -214,7 +230,7 @@ class MondayOrOandaRunner:
             self,
             instrument=INSTRUMENT,
             strategy_id=STRATEGY_ID,
-            strategy_type='monday_or_breakout',
+            strategy_type="monday_or_fib_continuation",
             entry_qty=float(strategy_config_payload().get("entry_qty") or 0),
         )
 
@@ -239,6 +255,105 @@ class MondayOrOandaRunner:
             except Exception as exc:
                 append_progress(self.output_root, "WARN reconcile_from_account_details failed: %s" % exc)
         containment_bootstrap(self, append_progress_fn=append_progress)
+        self._bootstrap_seed()
+
+    def _bootstrap_seed(self) -> None:
+        """Fetch completed M15 history and warm features without missed orders."""
+
+        plugin = self.engine.manager.plugins.get(STRATEGY_ID)
+        if not isinstance(plugin, MondayOrFibContinuationStrategy):
+            raise RuntimeError("corrected fib70 plugin is not loaded")
+        state = plugin._state()
+        current_week = (datetime.now(NY).date() - timedelta(days=datetime.now(NY).weekday())).isoformat()
+        if (
+            state.get("fib_prior_high") is not None
+            and state.get("fib_week_key") == current_week
+            and state.get("htf_ma150") is not None
+        ):
+            append_progress(
+                self.output_root,
+                "fib70 seed retained week=%s prior=%.3f/%.3f"
+                % (current_week, float(state["fib_prior_high"]), float(state["fib_prior_low"])),
+            )
+            return
+        open_positions = [
+            p for p in self.engine.broker.reconcile_positions() if float(getattr(p, "quantity", 0) or 0) != 0
+        ]
+        if open_positions or self.engine.broker.reconcile_orders():
+            raise RuntimeError("refusing fib70 feature seed while broker book is not flat")
+        end = datetime.now(timezone.utc)
+        # At least 150 completed RTH hours are needed before the inherited
+        # MA50/MA150 opposition filter is equivalent to the audited replay.
+        start = end - timedelta(days=45)
+        body = self.client.candles(
+            self.config.symbol_for(INSTRUMENT),
+            granularity="M15",
+            price="M",
+            fromTime=start.strftime("%Y-%m-%dT%H:%M:%S.000000000Z"),
+            toTime=end.strftime("%Y-%m-%dT%H:%M:%S.000000000Z"),
+        )
+        bars: List[Bar] = []
+        for candle in body.get("candles") or []:
+            if not candle.get("complete"):
+                continue
+            mid = candle.get("mid") or {}
+            try:
+                bars.append(
+                    Bar(
+                        instrument=INSTRUMENT,
+                        timeframe="15m",
+                        ts=str(candle["time"]),
+                        open=float(mid["o"]),
+                        high=float(mid["h"]),
+                        low=float(mid["l"]),
+                        close=float(mid["c"]),
+                        volume=float(candle.get("volume") or 0.0),
+                        complete=True,
+                        source="oanda_M15_bootstrap",
+                    )
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+        if len(bars) < 100:
+            raise RuntimeError("OANDA fib70 warm start returned only %d completed M15 bars" % len(bars))
+        result = plugin.seed_history(bars, sit_out_current_week=True)
+        seeded = result["state"]
+        seed_meta = {
+            "generated_at": utc_now_iso(),
+            "bars": result["bars"],
+            "first_ts": bars[0].ts,
+            "last_ts": bars[-1].ts,
+            "fib_week_key": seeded.get("fib_week_key"),
+            "fib_prior_high": seeded.get("fib_prior_high"),
+            "fib_prior_low": seeded.get("fib_prior_low"),
+            "fib_week_high": seeded.get("fib_week_high"),
+            "fib_week_low": seeded.get("fib_week_low"),
+            "week_monday": seeded.get("week_monday"),
+            "monday_or_high": seeded.get("mon_high"),
+            "monday_or_low": seeded.get("mon_low"),
+            "htf_ma50": seeded.get("htf_ma50"),
+            "htf_ma150": seeded.get("htf_ma150"),
+            "done_week": seeded.get("done_week"),
+            "rule": "features only; no historical orders; current week fail-closed",
+        }
+        (self.output_root / "BOOTSTRAP_SEED.json").write_text(
+            json.dumps(seed_meta, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        if seeded.get("htf_ma150") is None:
+            raise RuntimeError("fib70 warm start did not produce the required completed-hour MA150")
+        append_progress(
+            self.output_root,
+            "fib70 seed bars=%d week=%s prior=%s/%s current=%s/%s done_week=%s"
+            % (
+                result["bars"],
+                seeded.get("fib_week_key"),
+                seeded.get("fib_prior_high"),
+                seeded.get("fib_prior_low"),
+                seeded.get("fib_week_high"),
+                seeded.get("fib_week_low"),
+                seeded.get("done_week"),
+            ),
+        )
 
     def maybe_poll_changes(self, *, force: bool = False) -> None:
         now = time.time()
@@ -410,7 +525,7 @@ def run_stream_loop(
     pidfile_path(output_root).write_text(str(os.getpid()) + "\n", encoding="utf-8")
     append_progress(
         output_root,
-        "STARTED US30 Monday OR OANDA practice tag=%s strategy=%s account=%s state=%s pid=%s"
+        "STARTED US30 Monday OR fib70 OANDA practice tag=%s strategy=%s account=%s state=%s pid=%s"
         % (PHASE2_TAG, STRATEGY_ID, config.account_id, state_root_for(output_root), os.getpid()),
     )
     append_progress(
@@ -558,7 +673,7 @@ def spawn_daemon(*, output_root: Path, max_ticks: int = 0, oanda_config_path: st
         strategy_id=STRATEGY_ID,
         run_dirname=RUN_DIRNAME,
         tick=TICK,
-        strategy_type="monday_or_breakout",
+        strategy_type="monday_or_fib_continuation",
     )
     return _spawn(
         spec,

@@ -16,10 +16,11 @@ Shared primary `101-002-39860312-001` is **dormant**. Only these three OANDA dae
 
 | Strategy | Account | CLI |
 |---|---|---|
-| NAS100 clean-break trail06_m4_e2_out_be (**default Index Momentum base 10×** entry 10 / max 40; ~$20k DD target) | `-003` | `demo-nas100-clean-break-trail-oanda --daemon --oanda-config …/nas100_clean_break_trail_003.json` |
+| NAS100 clean-break trail06_m4_e2_out_be (**default Index Momentum base 10×** entry 10 / max 30 since 2026-11-02; OR-low safety stop until trail arms since 2026-11-10; ~$20k DD target) | `-003` | `demo-nas100-clean-break-trail-oanda --daemon --oanda-config …/nas100_clean_break_trail_003.json` |
 | USDJPY Asia Range `S_3_1_3` | `-004` | `demo-usdjpy-asia-range-oanda --daemon --oanda-config …/usdjpy_asia_range_004.json` |
 | USDJPY Monday OR `M2_S3_R1` (**research lot**: entry 300k / dd30 100k / dd50 200k; review 2026-10-01) | `-005` | `demo-usdjpy-monday-or-oanda --daemon --oanda-config …/usdjpy_monday_or_005.json` |
 | USDJPY Monthly FBO 1/1/3 atr80 | `-006` | `demo-usdjpy-monthly-fbo-oanda --daemon --oanda-config …/usdjpy_monthly_fbo_006.json` |
+| NAS100 base V2B `S_1_1_1` + causal normal-width gate | `-006` | `demo-nas100-v2b-normal-width-oanda --daemon --oanda-config …/nas100_v2b_normal_width_006.json` (**RUNNING** pid in `RUNNING_DAEMONS.json` / `nas100_v2b_normal_width_006_META.json`) |
 
 Fleet freeze + cutover log: [`oanda_practice_snapshot/TOP3_CUTOVER_FREEZE_LATEST.md`](oanda_practice_snapshot/TOP3_CUTOVER_FREEZE_LATEST.md).
 
@@ -47,6 +48,7 @@ python3 -m potions.live.cli demo-spx500-v2b-oanda-status
 python3 -m potions.live.cli demo-usdjpy-monday-or-paper-status
 python3 -m potions.live.cli demo-usdjpy-monday-or-oanda-status
 python3 -m potions.live.cli demo-usdjpy-monthly-fbo-oanda-status
+python3 -m potions.live.cli demo-nas100-v2b-normal-width-oanda-status
 
 python3 -m potions.live.cli demo-usdjpy-asia-range-paper-status
 python3 -m potions.live.cli demo-usdjpy-asia-range-oanda-status
@@ -248,18 +250,34 @@ Thin wrappers around `oanda_v2b_ungated_common.py`:
 | `nas100_v2b_ungated_oanda.py` | `nas100_v2b_ungated_oanda/` | `demo-nas100-v2b-oanda` | running |
 | `spx500_v2b_ungated_oanda.py` | `spx500_v2b_ungated_oanda/` | `demo-spx500-v2b-oanda` | running |
 | `us30_v2b_ungated_oanda.py` | `us30_v2b_ungated_oanda/` | `demo-us30-v2b-oanda` | **STOPPED 2026-08-11** |
+| `nas100_v2b_normal_width_oanda.py` | `nas100_v2b_normal_width_oanda/` | `demo-nas100-v2b-normal-width-oanda` | **RUNNING** on `-006` (token rotate 2026-12-17); pids via `demo-sync-pids` |
 
-### Monday OR (USDJPY Phase 2 `M2_S3_R1` + EURUSD/US30 half promotes)
+The NAS100 normal-width runner uses the base `S_1_1_1` ladder and evaluates
+the completed 09:30-09:45 ET width against the middle third of a causal
+trailing-60 average-rank distribution. It seeds at most 59 completed prior
+sessions, fails closed during warm-up, and persists the rolling history in
+strategy state. Research evidence ends 2025-09-30; this remains a paper demo
+candidate rather than promoted live alpha.
+
+### Monday OR (USDJPY Phase 2 + US30 fib70 practice experiment)
 
 | Module | Artifacts dir | CLI |
 |--------|---------------|-----|
 | `usdjpy_monday_or_ungated_paper.py` | `usdjpy_monday_or_ungated_paper/` | `demo-usdjpy-monday-or-paper` |
 | `usdjpy_monday_or_ungated_oanda.py` | `usdjpy_monday_or_ungated_oanda/` | `demo-usdjpy-monday-or-oanda` |
 | `us30_monday_or_paper.py` | `us30_monday_or_m3_s3_r2_half_paper/` | `demo-us30-monday-or-paper` |
-| `us30_monday_or_oanda.py` | `us30_monday_or_m3_s3_r2_half_oanda/` | `demo-us30-monday-or-oanda` |
+| `us30_monday_or_oanda.py` | `us30_monday_fib70_cont_oanda/` | `demo-us30-monday-or-oanda` |
 | `eurusd_monday_or_paper.py` | `eurusd_monday_or_m1_s2_r2_half_paper/` | `demo-eurusd-monday-or-paper` (paper-only) |
 
-US30 `M3_S3_R2` @ ½ + Sep skip; EURUSD `M1_S2_R2` @ ½ paper-only + Aug skip. Screen hub: `live/state/eurusd_us30_missed_promote_screen/`.
+US30 OANDA uses the exact integrated fib70 audit configuration: main 2/1/1,
+shifted 4/2/2, max three primary entries, July/October and Tuesday entry skips,
+and a fail-closed prior-week fib0.70 touch gate. Full-session M15 bars maintain
+the fib feature while Monday OR decisions remain RTH-only. A midweek warm start
+uses 45 days of completed M15 candles, requires the inherited hourly MA150,
+seeds features without historical orders, and marks that week done. Account
+`-002` owns the route. This remains a practice experiment because the candidate
+nulls fail BH; reference hub:
+`live/state/us30_monday_fib70_cont_improvement_20261218/`.
 
 Extra note in paper tree: `usdjpy_monday_or_ungated_paper/OR_SEED_NOTE.md` (how Monday OR was seeded after a paper stream bug).
 
@@ -269,6 +287,7 @@ Extra note in paper tree: `usdjpy_monday_or_ungated_paper/OR_SEED_NOTE.md` (how 
 ### Asia-range London (USDJPY, filtered `S_3_1_3` — promoted 2026-08-11)
 
 Asia OR **19:00–03:00** → arm v2b at London **03:00** → flatten **11:59**. Book **3/1/3** + Jan blackout + shadow roll50 (WR≥40% / PF≥1 on unfiltered campaign book). See hub `FILTERS.md`.
+Longs armed together with a short (OCO) carry 1-unit TP1/TP2, so they are effectively runner-only. This is deliberate: it beats both 1/1/5 and 3/1/3 in research (7.76 vs 7.23 vs 6.72 N/S). See `live/state/asia_tp_sizing_fix_20261106/README.md` and don't "fix" `sizing_by_direction` without rerunning that A/B.
 
 | Module | Artifacts dir | CLI |
 |--------|---------------|-----|
@@ -385,8 +404,18 @@ python3 -m potions.live.cli demo-restart usdjpy_monday_or_ungated_oanda
 python3 -m potions.live.cli demo-restart usdjpy_asia_range_london_oanda --not-before 12:05 --when-flat --email
 
 # Duplicate / unlocked / wrong-owner scan (cron */5 via scripts/demo_singleton_audit.sh; alarms email, 1/h per signature)
+# Daily adherence (weekdays, America/New_York): both runs use Cursor-composed plain + HTML email
+#   scripts/daily_adherence.sh --install-cron
+#   scripts/daily_adherence.sh noon | agent
 python3 -m potions.live.cli demo-singleton-audit --no-email   # report: live/demo/SINGLETON_AUDIT.json
 ```
+
+`live/demo/monitoring_registry.py` is the private coverage source for adherence
+and sanitized public sleeves. Every alive routing daemon in
+`RUNNING_DAEMONS.json` must be represented; missing coverage fails visibly.
+`scripts/headless_adherence.py` writes the mechanical source report, while
+`scripts/daily_adherence.sh` asks Cursor to produce both a phone-readable text
+body and self-contained HTML alternative, then attaches the source report.
 
 Do not delete `pidfile` or `daemon.lock` by hand, and do not `kill` + `--daemon` to restart. Doing that caused the 2026-11-04 NAS/Asia double-daemon incident. Each daemon also runs a 5-minute watchdog. It alarms if a lock file is replaced or a sibling runner appears.
 

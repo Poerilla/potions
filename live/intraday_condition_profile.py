@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from .fx_v2b_london_ungated import JPY_USD, MARKETS, REPO, _usd_norm
+from .hp_catalog.features import annotate_catalog, extend_condition_cols
 from .notify_email import send_email
 
 NY = "America/New_York"
@@ -479,6 +480,12 @@ def annotate_campaigns(campaigns: pd.DataFrame, feats: Dict[str, pd.DataFrame]) 
             ),
         ),
     )
+    try:
+        sym = str(df["symbol"].iloc[0]) if "symbol" in df.columns and len(df) else ""
+        if sym:
+            df = annotate_catalog(df, sym, tf="1h")
+    except Exception as exc:
+        df["catalog_annotate_error"] = str(exc)
     return df
 
 
@@ -511,21 +518,23 @@ def summarize_bucket(df: pd.DataFrame, baseline: Dict[str, float]) -> Dict[str, 
     }
 
 
-CONDITION_COLS = [
-    ("dow", "Day of week"),
-    ("week_of_month", "Week of month"),
-    ("month_name", "Entry month"),
-    ("hour_ny", "Entry hour (NY)"),
-    ("ma5_align", "5m MA vs trade"),
-    ("ma5_cross_align", "5m MA cross vs trade"),
-    ("rsi_bucket", "Hourly RSI bucket"),
-    ("rsi_align", "Hourly RSI vs trade"),
-    ("obv_align", "Hourly OBV vs trade"),
-    ("atr_q", "ATR14 quartile"),
-    ("day_half_align", "Prior-day range half"),
-    ("week_half_align", "Prior-week range half"),
-    ("month_half_align", "Prior-month range half"),
-]
+CONDITION_COLS = extend_condition_cols(
+    [
+        ("dow", "Day of week"),
+        ("week_of_month", "Week of month"),
+        ("month_name", "Entry month"),
+        ("hour_ny", "Entry hour (NY)"),
+        ("ma5_align", "5m MA vs trade"),
+        ("ma5_cross_align", "5m MA cross vs trade"),
+        ("rsi_bucket", "Hourly RSI bucket"),
+        ("rsi_align", "Hourly RSI vs trade"),
+        ("obv_align", "Hourly OBV vs trade"),
+        ("atr_q", "ATR14 quartile"),
+        ("day_half_align", "Prior-day range half"),
+        ("week_half_align", "Prior-week range half"),
+        ("month_half_align", "Prior-month range half"),
+    ]
+)
 
 
 def profile_book(df: pd.DataFrame, min_n: int = MIN_N) -> Tuple[pd.DataFrame, Dict[str, float], List[dict]]:

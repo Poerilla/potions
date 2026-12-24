@@ -62,7 +62,7 @@ HALTED_MANUAL = "HALTED_MANUAL"
 WORKING_STATUSES = frozenset({"submitted", "partially_filled", "working", "pendingnew"})
 
 # Protective coverage while open (entry arms are NOT stop coverage).
-_PROTECTIVE_STOP_ROLES = frozenset({"stop", "wide_stop", "runner_stop", "protective_stop", "sl"})
+_PROTECTIVE_STOP_ROLES = frozenset({"stop", "wide_stop", "runner_stop", "protective_stop", "sl", "safety_stop", "trail_stop"})
 # Intentional resting entries while flat (ST+PMC LIMIT / v2b OCO STOP) — not orphans.
 _ENTRY_ROLES = frozenset({"entry"})
 # Back-compat alias used by older call sites / tests.

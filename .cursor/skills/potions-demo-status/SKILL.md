@@ -59,13 +59,17 @@ Index CFDs often freeze `ticks_logged` after cash hours while bars may still per
 
 | File | Role |
 |------|------|
-| `pidfile` | Daemon PID |
+| `pidfile` | Daemon PID (OS source of truth) |
 | `PROGRESS.log` | Heartbeats, session PnL, errors |
 | `run.log` | stdout/stderr |
 | `state/fills.csv` | Trade tape |
 | `state/positions.csv` | Open if `quantity != 0` |
 | `state/orders.csv` | Resting brackets |
-| `RUN_META.json` | started_at, routing |
+| `RUN_META.json` | started_at, routing, `pid` |
+| `../RUNNING_DAEMONS.json` | Cross-book inventory (`demo-sync-pids`) |
+| `../oanda_account_configs/*_META.json` | Account sleeve META (`pid`, `daemon_status`) |
+
+Cross-check on status reviews: `pidfile` == `RUN_META.pid` == matching `*_META.json.pid` == `RUNNING_DAEMONS.json` row. Mismatch → run `python3 -m potions.live.cli demo-sync-pids` (see `potions-demo-start-stop`).
 
 Session ledgers: `live/demo/ungated_paper_results.csv`, `live/demo/ungated_oanda_demo.csv`.
 

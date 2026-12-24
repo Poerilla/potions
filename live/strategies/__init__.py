@@ -13,6 +13,7 @@ from .monthly_open_liq_range_breakout import MonthlyOpenLiqRangeBreakoutStrategy
 from .monthly_orb_restricted_scaleout3 import MonthlyOrbRestrictedScaleout3Strategy
 from .monthly_orb_v2b_oco import MonthlyOrbV2bOcoStrategy
 from .monday_or_breakout import MondayOrBreakoutStrategy
+from .monday_or_fib_continuation import MondayOrFibContinuationStrategy
 from .monthly_orb_overlap_st_retest import MonthlyOrbOverlapStRetestStrategy
 from .or_2r_fade import Or2RFadeStrategy
 from .q1_fakeout_reversal import Q1FakeoutReversalStrategy
@@ -22,10 +23,18 @@ from .quarterly_range_breakout import QuarterlyRangeBreakoutStrategy
 from .phantom_exit_fade import PhantomExitFadeStrategy
 
 from .supertrend_wick_retest import SupertrendWickRetestStrategy
+from .st3m_session_trend import St3mSessionTrendStrategy
+from .daily_p75_range_v2b import DailyP75RangeV2bStrategy
+from .daily_p75_retest_limit import DailyP75RetestLimitStrategy
+from .daily_p75_fifo_ladder import DailyP75FifoLadderStrategy
+from .first_p75_oco_1r import FirstP75Oco1rStrategy
+from .weekly_p75_5m import WeeklyP755mStrategy
+from .mtf_parent_entry import MtfParentEntryStrategy
 from .v2b_clean_break import V2BCleanBreakStrategy
 from .v2b_nq_lead_nas100 import V2BNqLeadNas100Strategy
 from .v2b_or_close_swing import V2BOrCloseSwingStrategy
 from .v2b_scaleout import V2BScaleoutStrategy
+from .sma150_or_touch import Sma150OrTouchStrategy
 from .v2d_fade import V2DFadeStrategy
 from .weekly_mid_ma500_bias import WeeklyMidMa500BiasStrategy
 from .weekly_open_day_breakout import WeeklyOpenDayBreakoutStrategy
@@ -56,6 +65,7 @@ __all__ = [
     "MonthlyOrbRestrictedScaleout3Strategy",
     "MonthlyOrbV2bOcoStrategy",
     "MondayOrBreakoutStrategy",
+    "MondayOrFibContinuationStrategy",
     "MonthlyOrbOverlapStRetestStrategy",
     "NyLiquidityGrabStrategy",
     "Or2RFadeStrategy",
@@ -68,6 +78,13 @@ __all__ = [
 
     "StructureProgramStStrategy",
     "SupertrendWickRetestStrategy",
+    "St3mSessionTrendStrategy",
+    "DailyP75RangeV2bStrategy",
+    "DailyP75RetestLimitStrategy",
+    "DailyP75FifoLadderStrategy",
+    "FirstP75Oco1rStrategy",
+    "WeeklyP755mStrategy",
+    "MtfParentEntryStrategy",
     "StrategyContext",
     "StrategyPlugin",
     "TrendMomentumStrategy",
@@ -75,6 +92,7 @@ __all__ = [
     "V2BNqLeadNas100Strategy",
     "V2BOrCloseSwingStrategy",
     "V2BScaleoutStrategy",
+    "Sma150OrTouchStrategy",
     "V2DFadeStrategy",
     "WeeklyMidMa500BiasStrategy",
     "WeeklyOpenDayBreakoutStrategy",

@@ -57,12 +57,13 @@ MARKET_CONFIGS = {
     "es": {
         "instrument": "ES",
         "daily": REPO / "es" / "es_daily.csv",
-        "dbn": REPO / "es" / "raw" / "glbx-mdp3-20100606-20260425.ohlcv-1m.dbn.zst",
+        # Front CSV (DBN v3 kept alongside; py3.8 loaders need CSV).
+        "dbn": REPO / "es" / "raw" / "es_front_1m_20100606_20261124.csv",
     },
     "mes": {
         "instrument": "MES",
         "daily": REPO / "mes" / "mes_daily.csv",
-        "dbn": REPO / "mes" / "mes_1min_raw.csv",
+        "dbn": REPO / "mes" / "raw" / "mes_front_1m_20190505_20261124.csv",
     },
     "mym": {
         "instrument": "MYM",

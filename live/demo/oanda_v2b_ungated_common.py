@@ -57,6 +57,8 @@ class OandaDemoSpec:
     tp1_qty: int = 1
     tp2_qty: int = 1
     strategy_type: str = "v2b_scaleout"
+    use_or_width_normal_filter: bool = False
+    or_width_history_seed_path: str = ""
 
 
 def default_output_root(spec: OandaDemoSpec) -> Path:
@@ -107,6 +109,13 @@ def is_ny_rth(ts: str) -> bool:
 
 
 def strategy_config_payload(spec: OandaDemoSpec) -> Dict[str, Any]:
+    width_seed: List[Dict[str, Any]] = []
+    if spec.or_width_history_seed_path:
+        try:
+            raw = json.loads(Path(spec.or_width_history_seed_path).read_text(encoding="utf-8"))
+            width_seed = list(raw.get("rows") or []) if isinstance(raw, dict) else list(raw or [])
+        except (OSError, ValueError, TypeError):
+            width_seed = []
     return {
         "mode": "oco_then_reverse",
         "entry_qty": spec.entry_qty,
@@ -115,6 +124,12 @@ def strategy_config_payload(spec: OandaDemoSpec) -> Dict[str, Any]:
         "tick_size": spec.tick,
         "rth_start": "09:30",
         "or_end": "09:45",
+        "use_or_width_normal_filter": bool(spec.use_or_width_normal_filter),
+        "or_width_rank_window": 60,
+        "or_width_rank_min_periods": 20,
+        "or_width_normal_low": 0.33,
+        "or_width_normal_high": 0.66,
+        "or_width_history_seed": width_seed,
         "eod_cutoff": "15:59",
         "use_regime_filter": False,
         "prior_opposite_only": False,
@@ -142,6 +157,9 @@ def write_run_meta(output_root: Path, *, spec: OandaDemoSpec, config: OandaConfi
         "units_note": "Strategy qty maps 1:1 to OANDA units (tiny practice size).",
         "use_regime_filter": False,
         "prior_opposite_only": False,
+        "use_or_width_normal_filter": bool(spec.use_or_width_normal_filter),
+        "or_width_history_seed_path": spec.or_width_history_seed_path,
+        "or_width_history_seed_rows": len(strategy_config_payload(spec).get("or_width_history_seed") or []),
         "account_mode": "paper",
         "oanda_routing": True,
         "allow_live_routing": False,
@@ -859,10 +877,25 @@ def stop_daemon(output_root: Path) -> int:
         print("Process %d not running; removing stale pidfile" % pid)
         if pidfile_path(output_root).exists():
             pidfile_path(output_root).unlink()
+        try:
+            from potions.live.demo.singleton import sync_pid_registry
+
+            sync_pid_registry(output_root=output_root, previous_pid=pid, reason="stop-stale-pidfile")
+        except Exception:
+            pass
         return 0
     os.kill(pid, signal.SIGTERM)
     append_progress(output_root, "stop: sent SIGTERM to pid=%d" % pid)
     print("Sent SIGTERM to %d" % pid)
+    try:
+        import time as _time
+
+        from potions.live.demo.singleton import sync_pid_registry
+
+        _time.sleep(1.5)
+        sync_pid_registry(output_root=output_root, previous_pid=pid, reason="stop-daemon")
+    except Exception as exc:  # noqa: BLE001
+        print("PID registry sync warning: %s" % exc)
     return 0
 
 
@@ -954,4 +987,14 @@ def spawn_daemon(
     print("  PROGRESS: %s" % progress_path(output_root))
     print("  run.log:  %s" % run_log_path(output_root))
     print("  state:    %s" % state_root_for(output_root))
+    try:
+        import time as _time
+
+        from potions.live.demo.singleton import sync_pid_registry
+
+        _time.sleep(1.0)
+        inv = sync_pid_registry(output_root=output_root, reason="daemon-spawn:%s" % cli_command)
+        print("  PID registry: %s (%d books)" % (inv.get("path"), len(inv.get("books") or {})))
+    except Exception as exc:  # noqa: BLE001 — spawn succeeded; registry is best-effort
+        print("  PID registry sync warning: %s" % exc)
     return 0

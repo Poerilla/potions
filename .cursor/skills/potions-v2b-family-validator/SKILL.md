@@ -218,8 +218,63 @@ alpha. Hub: [`live/state/mnq_v2b_plain_or_width_filter/`](../../../live/state/mn
   gate one hour early. Plain MYM rows are unaffected. Use the corrected
   full-history winner workflow for new MYM prior-opposed evidence.
 
+### Native intraday width replication (2026-12-17)
+
+For NAS100 CFD variants and USDJPY Asia/Monday range strategies, use each
+strategy's own completed range rather than borrowing a futures OR feature:
+
+```bash
+python -m live.intraday_native_or_width_filter
+python -m live.intraday_native_or_width_filter --path-audit-only
+```
+
+The script preregisters five books, uses a trailing-60 percentile with 20-range
+warmup, holds out the final 30%, runs year-month matched-exposure and circular
+shift nulls, applies BH across the family, and writes broker-ledger rows. Known
+answer: NAS100 base V2B is the only null-gated paper/research lead (`0.84 ->
+5.73` path N/S; matched/shift q `0.027/0.010`). Prior-opposed and clean-break
+improve but remain research leads. Asia range and Monday OR reject the filter.
+The NAS tape ends 2025-09-30; never treat this result as a current live-period
+pass or silently alter the clean-break daemon.
+
+Live-parity reference: `live/strategies/v2b_scaleout.py` implements
+`use_or_width_normal_filter`; `live/demo/nas100_or_width_seed.py` fetches 59
+strictly completed prior OANDA sessions; and
+`live/demo/nas100_v2b_normal_width_oanda.py` wires base `S_1_1_1`. Before first
+start, require exact full-table parity tests, a current 59-row seed, account-wide
+flatness, singleton/ownership checks, and pricing-stream HTTP 200. Fail closed
+on seed warm-up or broker 403. Chart reproduction:
+
+```bash
+python -m live.nas100_v2b_normal_width_charts --sample-size 40 --seed 20261217
+```
+
 Canonical artifacts:
 [`live/state/v2b_fixed_cross_market_or_width/`](../../../live/state/v2b_fixed_cross_market_or_width/).
+
+### NAS100 normal-width sizing sweep (2026-12-17)
+
+Reproduce the base NAS100 sizing grid with:
+
+```bash
+MPLCONFIGDIR=/tmp/matplotlib-cache \
+python -m live.nas100_v2b_normal_width_sizing_sweep --email
+```
+
+The tuple is always `TP1 / TP2 / EOD runner`. Do not rescale a single
+`S_1_1_1` tape across configurations: bucket presence changes state. The
+driver Engine-replays all seven nonzero presence/absence classes, expands only
+quantities within a fixed class, and requires an independent `S_2_1_1` replay
+to match net and one-minute stress within one cent. It also requires a complete
+15-bar OR and an actual 16:00 next-pass broker bar; never extend an early close.
+
+Known answer on 679 accepted sessions (2016-12-12 through 2025-09-29; cutoff
+2023-02-16): baseline `S_1_1_1` is `$17,683.75 / -$3,732.50 / N/S 4.74`.
+At comparable stress, `S_0_0_3` is `$22,284.60 / -$3,712.80 / 6.00` and
+`S_0_3_0` is `$21,444.15 / -$3,683.70 / 5.82`. Both holdout slices are
+positive, but this is sizing selection inside an already selected width regime
+on stale-ended history. Keep it paper-only and never alter a daemon as a side
+effect of the sweep.
 
 ## Related
 

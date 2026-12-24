@@ -9,6 +9,73 @@ Artifacts per check often also live as:
 
 ---
 
+## 2026-11-19 — noon cron CRASH (OANDA read timeout) → hardened
+
+- Noon headless crashed in `broker_lines` / `broker_flat` on `V20Timeout` (poll_timeout=2s) for Asia `-004`; adherence reconcile never ran.
+- Fix: `broker_flat` poll_timeout=15 + 3 retries; `headless_adherence` per-book try/except and health isolated from reconcile so a broker blip cannot abort adherence.
+- Re-run 12:02 ET succeeded (see `ADHERENCE_HEADLESS_20261119_1202.md`).
+
+
+## 2026-11-17 — 3-book adherence + daily cron
+
+- Gmail OAuth re-established; `gmail_prompt_agent` poller restarted.
+- Weekday cron installed: **12:00 ET** mechanical (`daily_adherence.sh noon`), **16:00 ET** agent-composed (`daily_adherence.sh agent`).
+- Since 2026-11-17 (agent 16:43 ET run):
+
+  | Book | Result |
+  |---|---|
+  | NAS100 clean-break | MATCH 0/0 |
+  | Asia | FUZZY 1/1 |
+  | Monday OR | MATCH 1/1 |
+
+- All three UP/flat; Asia shadow take (n=155 WR 0.50 PF 1.014). Agent email sent.
+- Report: `live/state/_oanda_live_sim_reconcile/ADHERENCE_HEADLESS_20261117_1643.md`.
+
+## 2026-11-16 — 3-book adherence (today)
+
+- All three OANDA books UP, flat, singleton ok (STALE_CODE notes only).
+- Since 2026-11-16:
+
+  | Book | Result |
+  |---|---|
+  | NAS100 clean-break | MISMATCH 1/0 |
+  | Asia | FUZZY 1/1 |
+  | Monday OR | MATCH 0/0 |
+
+- **NAS MISMATCH = tick false-break, not a daemon bug.** Live buy 10 @ 27652.1 (14:45:16Z) then `failed_clean_close` @ 27574.6 (14:50Z, ~−$775). Completed 1m 14:45 high 27647.8 never cleared OR high 27650.6, so plugin replay correctly has 0 entries. Clean-validation exit worked as designed.
+- Asia shadow gate: n=154 roll50 WR 0.50 PF 1.036 → take.
+- Report: `live/state/_oanda_live_sim_reconcile/ADHERENCE_HEADLESS_20261116_1604.md`.
+
+## 2026-11-09 — 3-book health + adherence
+
+- All three books are up with a single locked runner each. Stream drops were OANDA-wide and every one recovered.
+- Adherence since Nov 6:
+
+  | Book | Result |
+  |---|---|
+  | NAS100 clean-break | MATCH 2/2 |
+  | Asia | FUZZY 2/2 |
+  | Monday OR | MATCH 0/0 |
+
+- **NAS clean-break verified rule by rule** on Nov 9: entry, clean close, adds on the 2nd and 4th outside bars, cap 30, trail not armed (trigger 28,004.4 vs high 27,919.65). The open long 30 matches the broker. Until the trail arms there is no broker stop, by design.
+- **Reconciler defect (fixed):** the Asia replay read the live shadow book, so today's roll-50 PF 0.988 blocked every replayed session (false 0-sim MISMATCH). It now pins the shadow book as of `--since`.
+- **Asia gate sits out from Nov 10.** Roll-50 PF went 1.008 → 0.988 after today's −57,400 JPY candle-sim campaign. This is expected filter behaviour, not a defect.
+- **README fix:** NAS max is 30 (since Nov 2), not 40.
+- Report: `live/state/_oanda_live_sim_reconcile/ADHERENCE_20261109.md`.
+
+## 2026-11-06 — 3-book health + adherence
+
+Source: `live/state/_oanda_live_sim_reconcile/ADHERENCE_20261106.md`
+
+| Severity | Issue | Status at write |
+|----------|-------|-----------------|
+| FLAG | Asia long take-profits sized **1 unit** when both sides are armed (OCO). `v2b_scaleout` overwrites the Long `sizing_by_direction`, then falls back to the legacy 1-unit default. 24 longs since Sep 4; 4 hit TP1 (net ≈ +$227 vs intended). Research has the same bug in lots (1/1/5 vs 3/1/3) | Fix A/B (`live/state/asia_tp_sizing_fix_20261106/`): fixed 3/1/3 longs N/S 6.72 vs 7.23, net −$12.7k → **fix rejected, reverted**. Residual gap tested: live's effective 0/0/7 long ladder N/S **7.76** vs research 1/1/5 7.23 → **closed, live kept as is** (de facto book; in-sample choice) |
+| NOTE | Asia: 4 sim-only entries Nov 3–5 inside the double-daemon window (duplicate 1m bar rows, double heartbeats); shadow said take | explained; fixed by singleton |
+| NOTE | NAS MATCH 1/1 since Nov 5 (entry + exit); Monday OR MATCH 4/4 since Oct 30 | pass |
+| NOTE | All 3 locked, flat; singleton audit 328 runs / 0 alarms; overnight OANDA stream blips recovered | pass |
+
+---
+
 ## 2026-11-05 — NAS clean-break adherence; duplicate daemons
 
 Source: `live/state/_oanda_live_sim_reconcile/ADHERENCE_NAS100_20261105.md`
@@ -380,3 +447,45 @@ while account qty ≠ 0 → `cross_book_entry` (shadow detect). Always-on broker
 gate: `cross_book_instrument_open`. Containment remains **shadow**.
 
 Artifacts: `ORPHAN_4_CANCEL.md`, `CHANGE_LOG` 2026-08-19, Platform §6.
+
+
+## 2026-11-10 — NAS clean-break: no broker stop before trail arms (fixed)
+
+The Nov 10 trade followed the rules. Live lost −$5,185 against −$4,957 in the replay. The review found that up to 30 lots rested with no OANDA stop until the trail armed. A daemon or stream outage would have left the book unprotected.
+
+Fix: `pyramid_safety_stop` puts a reduce-only stop at the OR low, sent to OANDA with `positionFill REDUCE_ONLY`. The A/B was neutral (N/S 6.18 → 6.17). Deployed 16:14 NY via `demo-restart`.
+
+The reconciler's false MISMATCH (intrabar stop fill against the bar-start stamp) is fixed with a 4-minute window for clean-break.
+
+
+## 2026-11-15 — Weekend adherence (since 2026-11-11)
+
+| Status | Detail |
+|---|---|
+| NAS FUZZY | Nov 12 entry + failed_clean_close; safety stop @ OR low accepted by OANDA with `positionFill=REDUCE_ONLY`, cancelled on exit |
+| Asia MISMATCH | Nov 12 same-bar stop-and-reverse (oco_then_reverse); live short after wide_stop; mid-OHLC replay misses reverse — same class as Oct 1 |
+| Monday MATCH | Nov 10 entry → Nov 11 target; no new entry in window |
+
+## 2026-12-18 - US30 fib70 first-start warm-up parser (fixed)
+
+The first account-002 start stopped before stream open or order creation when
+an OANDA M15 timestamp with nine fractional digits reached a direct
+`datetime.fromisoformat` call. The broker was flat and no order was routed.
+The production plugin now reuses the repository's nanosecond-safe parser; a
+regression test covers the exact timestamp shape.
+
+The first successful 24-day seed also exposed an incomplete hourly MA150
+warm-up. The daemon now fetches 45 days, requires non-null MA150 before stream
+operation, and fails closed otherwise. Flat `demo-restart` moved PID
+`1160713 -> 1161623`; the final seed has 3,005 completed M15 bars, MA50
+`48918.924`, MA150 `49885.589`, `done_week=true`, stream HTTP 200, and a clean
+singleton audit.
+
+
+## 2026-12-22 — host reboot left OANDA daemons down
+
+The host shut down at 11:40 ET and booted at 11:41 ET (kernel 5.15.0-208). All five routing daemons died with the reboot and were not auto-started. Noon adherence at 12:00 ET reported stale heartbeats (~22–25 min) and then crashed before the live-vs-plugin tape was written.
+
+At 12:16 ET the books were broker-flat with zero pending orders. `demo-restart` could not relaunch because no runner or held lock remained, so each book was started with its `--daemon` command and absolute `--oanda-config`. PIDs: NAS100 clean-break 463390→37833, USDJPY Asia 464602→37907, USDJPY Monday OR 464056→38003, NAS100 normal-width 466641→38104, US30 fib70 1161623→38174. Singleton audit clean, streams HTTP 200, pid registry synced.
+
+A second start blocker was the MTF research import `from live.hp_catalog` inside `live/mtf_entry/patterns.py`, which broke `python3 -m potions.live.cli` under the standard PYTHONPATH. The import is now relative.

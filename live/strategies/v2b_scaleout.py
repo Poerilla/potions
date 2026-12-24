@@ -46,11 +46,24 @@ class V2BScaleoutStrategy(StrategyPlugin):
             "entry_qty": 2,
             "tp1_qty": None,        # default: 1 (legacy)
             "tp2_qty": None,        # default: 1 (legacy); runner = entry_qty - tp1_qty - tp2_qty
+            # Preserve the de-facto Asia live ladder explicitly: when both entry
+            # directions are armed, Long skips TP1/TP2 and carries the full runner.
+            # Single-arm Long and all Short entries keep their configured sizing.
+            "oco_long_runner_only": False,
             "rth_start": "09:30",
             "or_end": "09:45",
             # Bars required inside [rth_start, or_end) before OR finalizes / arms.
             # Default 15 = classic 15-minute OR; set 120 for a 2-hour OR window.
             "or_bars": 15,
+            # Optional causal native-width gate. Rank the just-completed OR
+            # against itself plus at most 59 prior completed session ranges.
+            # Missing history fails closed when the gate is enabled.
+            "use_or_width_normal_filter": False,
+            "or_width_rank_window": 60,
+            "or_width_rank_min_periods": 20,
+            "or_width_normal_low": 0.33,
+            "or_width_normal_high": 0.66,
+            "or_width_history_seed": [],
             "eod_cutoff": "15:59",
             # How many OCO campaigns (initial arm → optional reverse) per session.
             # Default 1 = classic v2b. Set 2 to allow one re-entry on the same OR.
@@ -68,6 +81,11 @@ class V2BScaleoutStrategy(StrategyPlugin):
             # entry/tp quantities plus an available_at_ts no later than arm time.
             # Missing, future, or malformed rows fail safe to the normal book.
             "session_sizing_overrides": {},
+            # Optional research/live-parity direction-specific participation.
+            # session -> {"Long"|"Short": {enabled, entry_qty, tp1_qty,
+            # tp2_qty, available_at_ts, ...}}. Missing rows preserve baseline;
+            # future/malformed rows fail closed for that explicitly mapped side.
+            "session_direction_sizing_overrides": {},
             # A TP1 can flatten TP1-only books. Finalize strategy state before
             # either arming the opposite leg or ending the campaign.
             "full_tp1_policy": "reverse",  # reverse | stop_after_tp1
@@ -326,6 +344,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 state["or_low"] = lo
                 state["or_count"] = max(1, int(self.config.get("or_bars") or 15))
                 state["or_finalized"] = True
+                self._record_or_width(session, bar.ts, state)
                 state["regime_ok"] = self._session_tradeable(session, state)
                 if state["regime_ok"] and self._is_fbo():
                     state["phase"] = "wait_first_break"
@@ -356,6 +375,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
             or_bars = max(1, int(self.config.get("or_bars") or 15))
             if state["or_count"] >= or_bars and not state.get("or_finalized"):
                 state["or_finalized"] = True
+                self._record_or_width(session, bar.ts, state)
                 state["regime_ok"] = self._session_tradeable(session, state)
                 if state["regime_ok"] and self._is_fbo():
                     state["phase"] = "wait_first_break"
@@ -392,6 +412,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
             and float(state["or_high"]) > float(state["or_low"])
         ):
             state["or_finalized"] = True
+            self._record_or_width(session, bar.ts, state)
             state["regime_ok"] = self._session_tradeable(session, state)
             if state["regime_ok"] and self._is_fbo():
                 state["phase"] = "wait_first_break"
@@ -469,6 +490,9 @@ class V2BScaleoutStrategy(StrategyPlugin):
             "trades": {},
             # Persist shadow book across calendar sessions.
             "shadow_campaigns": list(prev.get("shadow_campaigns") or []),
+            # Persist only completed OR rows; the current session is appended
+            # after its opening range finalizes.
+            "or_width_history": list(prev.get("or_width_history") or []),
         }
 
     def _entry_mode(self) -> str:
@@ -654,6 +678,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
         month_block = self._month_entry_blocked(session)
         roll_block, meta = self._shadow_roll_decision(st)
         regime_ok = self._regime_ok(session)
+        width = self._or_width_gate_decision(st)
         if not regime_ok:
             reason = "regime"
             allowed = False
@@ -662,6 +687,9 @@ class V2BScaleoutStrategy(StrategyPlugin):
             allowed = False
         elif roll_block:
             reason = gate_reason(meta, month_block=False)
+            allowed = False
+        elif not width["allowed"]:
+            reason = str(width["reason"])
             allowed = False
         else:
             reason = "take"
@@ -676,11 +704,103 @@ class V2BScaleoutStrategy(StrategyPlugin):
             "decision": "take" if allowed else "skip",
             "reason": reason,
             "warmup": bool(float(meta.get("warmup") or 0.0) >= 1.0),
+            "or_width": float(width["width"]) if width["width"] is not None else None,
+            "or_width_rank": float(width["rank"]) if width["rank"] is not None else None,
+            "or_width_bucket": str(width["bucket"]),
+            "or_width_n": int(width["n"]),
         }
 
     def _session_tradeable(self, session: str, state: Dict[str, Any]) -> bool:
         """Regime + calendar blackout + shadow rolling WR/PF gate."""
         return self.session_gate_decision(session, state).get("decision") == "take"
+
+    def _or_width_seed(self) -> List[Dict[str, Any]]:
+        rows: List[Dict[str, Any]] = []
+        for raw in self.config.get("or_width_history_seed") or []:
+            if not isinstance(raw, dict):
+                continue
+            session = str(raw.get("session_date") or "")
+            width = _to_float(raw.get("width"))
+            if len(session) != 10 or width is None or width <= 0:
+                continue
+            rows.append(
+                {
+                    "session_date": session,
+                    "width": float(width),
+                    "available_at_ts": str(raw.get("available_at_ts") or ""),
+                }
+            )
+        by_session = {str(row["session_date"]): row for row in rows}
+        return [by_session[key] for key in sorted(by_session)]
+
+    def _or_width_history(self, state: Dict[str, Any]) -> List[Dict[str, Any]]:
+        rows = list(state.get("or_width_history") or [])
+        if not rows:
+            rows = self._or_width_seed()
+            state["or_width_history"] = list(rows)
+        return rows
+
+    def _record_or_width(self, session: str, available_at_ts: str, state: Dict[str, Any]) -> None:
+        high = _to_float(state.get("or_high"))
+        low = _to_float(state.get("or_low"))
+        if high is None or low is None or high <= low:
+            state["or_width_rank"] = None
+            state["or_width_bucket"] = "invalid"
+            state["or_width_n"] = 0
+            return
+        try:
+            window = max(1, int(self.config.get("or_width_rank_window") or 60))
+            min_periods = max(1, int(self.config.get("or_width_rank_min_periods") or 20))
+        except (TypeError, ValueError):
+            window, min_periods = 60, 20
+        width = float(high - low)
+        prior = [
+            row
+            for row in self._or_width_history(state)
+            if str(row.get("session_date") or "") < session and _to_float(row.get("width")) is not None
+        ]
+        values = [float(row["width"]) for row in prior[-max(0, window - 1) :]] + [width]
+        rank: Optional[float] = None
+        bucket = "warmup"
+        if len(values) >= min_periods:
+            less = sum(value < width for value in values)
+            equal = sum(value == width for value in values)
+            rank = (less + (equal + 1.0) / 2.0) / float(len(values))
+            low_rank = float(self.config.get("or_width_normal_low") or 0.33)
+            high_rank = float(self.config.get("or_width_normal_high") or 0.66)
+            bucket = "narrow" if rank <= low_rank else "normal" if rank <= high_rank else "wide"
+        row = {
+            "session_date": session,
+            "width": width,
+            "available_at_ts": available_at_ts,
+            "rank": rank,
+            "bucket": bucket,
+            "n": len(values),
+        }
+        history = prior + [row]
+        state["or_width_history"] = history[-window:]
+        state["or_width"] = width
+        state["or_width_rank"] = rank
+        state["or_width_bucket"] = bucket
+        state["or_width_n"] = len(values)
+
+    def _or_width_gate_decision(self, state: Dict[str, Any]) -> Dict[str, Any]:
+        width = _to_float(state.get("or_width"))
+        rank = _to_float(state.get("or_width_rank"))
+        bucket = str(state.get("or_width_bucket") or "unavailable")
+        n = int(state.get("or_width_n") or 0)
+        if not bool(self.config.get("use_or_width_normal_filter")):
+            return {"allowed": True, "reason": "off", "width": width, "rank": rank, "bucket": bucket, "n": n}
+        if rank is None:
+            return {"allowed": False, "reason": "or_width_warmup", "width": width, "rank": None, "bucket": bucket, "n": n}
+        return {
+            "allowed": bucket == "normal",
+            "reason": "take" if bucket == "normal" else "or_width_%s" % bucket,
+            "width": width,
+            "rank": rank,
+            "bucket": bucket,
+            "n": n,
+        }
 
     def _session_or_range(self, session: str) -> Optional[Tuple[float, float]]:
         """Return precomputed (high, low) for session, or None."""
@@ -883,16 +1003,19 @@ class V2BScaleoutStrategy(StrategyPlugin):
             return []
         session = str(state.get("session_date") or _parse_dt(ts).date().isoformat())
         armed = set(str(x) for x in state.get("entry_armed", []))
-        # Only OCO if multiple directions survive open-alignment / PMC filtering.
-        filtered = [
-            d
-            for d in directions
-            if d not in armed and self._direction_filters_ok(session, d, price)
-        ]
-        if not filtered:
+        # Resolve sizing/eligibility before deciding whether this is an OCO. A
+        # disabled side must not make a surviving Long inherit OCO-only sizing.
+        eligible: List[Tuple[str, Dict[str, int]]] = []
+        for direction in directions:
+            if direction in armed or not self._direction_filters_ok(session, direction, price):
+                continue
+            sizing = self._sizing_for_entry(ts, direction)
+            if sizing is not None:
+                eligible.append((direction, sizing))
+        if not eligible:
             return []
         trade_id = self._new_trade_id(state)
-        oco = "%s_entry_oco" % trade_id if len(filtered) > 1 else ""
+        oco = "%s_entry_oco" % trade_id if len(eligible) > 1 else ""
         trade = {
             "direction": "",
             "status": "armed",
@@ -903,10 +1026,11 @@ class V2BScaleoutStrategy(StrategyPlugin):
         }
         state["trades"][trade_id] = trade
         out: List[OrderIntent] = []
-        for direction in filtered:
-            sizing = self._sizing_for_entry(ts, direction)
-            if sizing is None:
-                continue
+        for direction, sizing in eligible:
+            if oco and direction == "Long" and bool(self.config.get("oco_long_runner_only")):
+                sizing = dict(sizing)
+                sizing["tp1_qty"] = 0
+                sizing["tp2_qty"] = 0
             trade["sizing_by_direction"][direction] = {
                 "entry_qty": int(sizing["entry_qty"]),
                 "tp1_qty": int(sizing["tp1_qty"]),
@@ -924,7 +1048,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
         range_low = _to_float(state.get("or_low"))
         if range_high is None or range_low is None:
             return []
-        return [
+        out = [
             feature_snapshot(
                 self.instance,
                 "v2b_opening_range",
@@ -954,6 +1078,31 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 },
             ),
         ]
+        if bool(self.config.get("use_or_width_normal_filter")):
+            gate = self._or_width_gate_decision(state)
+            out.append(
+                feature_snapshot(
+                    self.instance,
+                    "v2b_or_width_gate",
+                    ts,
+                    event_ts=ts,
+                    available_at_ts=ts,
+                    source="completed_or.trailing_rank",
+                    value_ref=str(gate["bucket"]),
+                    metadata={
+                        "session": state.get("session_date"),
+                        "width": gate["width"],
+                        "rank": gate["rank"],
+                        "bucket": gate["bucket"],
+                        "n": gate["n"],
+                        "decision": "take" if gate["allowed"] else "skip",
+                        "reason": gate["reason"],
+                        "window": int(self.config.get("or_width_rank_window") or 60),
+                        "min_periods": int(self.config.get("or_width_rank_min_periods") or 20),
+                    },
+                )
+            )
+        return out
 
     def _entry_gate_features(
         self,
@@ -975,6 +1124,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
             prior_aligned = self._prior_aligned_event_for_entry(ts, direction)
             prior_event = prior_opp or prior_aligned
             session_sizing = self._session_sizing_metadata(ts)
+            direction_sizing = self._session_direction_sizing_metadata(ts, direction)
             sizing = self._sizing_for_entry(ts, direction)
             open_ok = self._open_alignment_ok(session, direction, price)
             pmc_ok = self._pmc_fade_ok(session, direction, price)
@@ -986,6 +1136,8 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 )
             if session_sizing:
                 prerequisite_times.append(_parse_dt(str(session_sizing["available_at_ts"])))
+            if direction_sizing and direction_sizing.get("available_at_ts"):
+                prerequisite_times.append(_parse_dt(str(direction_sizing["available_at_ts"])))
             event_ts = max(prerequisite_times).isoformat() if prerequisite_times else ts
             out.append(
                 feature_snapshot(
@@ -1006,6 +1158,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
                         "prior_event": prior_event or {},
                         "sizing": sizing or {},
                         "session_sizing_override": session_sizing or {},
+                        "session_direction_sizing_override": direction_sizing or {},
                         "range_high": range_high,
                         "range_low": range_low,
                         "open_alignment_ok": open_ok,
@@ -1095,7 +1248,7 @@ class V2BScaleoutStrategy(StrategyPlugin):
         if not events:
             if prior_opp_only or prior_aligned_only:
                 return None
-            return self._session_sizing_override(ts) or base
+            return self._resolved_session_sizing(ts, direction, base)
         has_prior_opposite = self._prior_opposite_event_for_entry(ts, direction) is not None
         has_prior_aligned = self._prior_aligned_event_for_entry(ts, direction) is not None
         if prior_opp_only and not has_prior_opposite:
@@ -1108,7 +1261,64 @@ class V2BScaleoutStrategy(StrategyPlugin):
                 "tp1_qty": int(self.config.get("prior_opposite_tp1_qty")),
                 "tp2_qty": int(self.config.get("prior_opposite_tp2_qty")),
             }
+        return self._resolved_session_sizing(ts, direction, base)
+
+    def _resolved_session_sizing(
+        self, ts: str, direction: str, base: Dict[str, int]
+    ) -> Optional[Dict[str, int]]:
+        direction_present, direction_sizing = self._session_direction_sizing_override(ts, direction)
+        if direction_present:
+            return direction_sizing
         return self._session_sizing_override(ts) or base
+
+    def _session_direction_sizing_override(
+        self, ts: str, direction: str
+    ) -> Tuple[bool, Optional[Dict[str, int]]]:
+        """Return (explicitly mapped, sizing); explicit bad/future rows block."""
+        session = _parse_dt(ts).date().isoformat()
+        by_session = self.config.get("session_direction_sizing_overrides") or {}
+        session_row = by_session.get(session)
+        if not isinstance(session_row, dict) or direction not in session_row:
+            return False, None
+        raw = session_row.get(direction)
+        if not isinstance(raw, dict) or not bool(raw.get("enabled", True)):
+            return True, None
+        available_at = str(raw.get("available_at_ts") or "").strip()
+        try:
+            if not available_at or _parse_dt(available_at) > _parse_dt(ts):
+                return True, None
+            entry_qty = int(raw.get("entry_qty"))
+            tp1_qty = int(raw.get("tp1_qty"))
+            tp2_qty = int(raw.get("tp2_qty"))
+        except (TypeError, ValueError):
+            return True, None
+        if entry_qty <= 0 or tp1_qty < 0 or tp2_qty < 0 or tp1_qty + tp2_qty > entry_qty:
+            return True, None
+        return True, {
+            "entry_qty": entry_qty,
+            "tp1_qty": tp1_qty,
+            "tp2_qty": tp2_qty,
+        }
+
+    def _session_direction_sizing_metadata(self, ts: str, direction: str) -> Optional[Dict[str, Any]]:
+        session = _parse_dt(ts).date().isoformat()
+        session_row = (self.config.get("session_direction_sizing_overrides") or {}).get(session)
+        if not isinstance(session_row, dict) or direction not in session_row:
+            return None
+        raw = session_row.get(direction)
+        if not isinstance(raw, dict):
+            return {"enabled": False, "reason": "malformed"}
+        present, sizing = self._session_direction_sizing_override(ts, direction)
+        return {
+            "enabled": bool(raw.get("enabled", True)) and sizing is not None,
+            "explicit": present,
+            "available_at_ts": str(raw.get("available_at_ts") or ""),
+            "feature_session_date": str(raw.get("feature_session_date") or ""),
+            "feature": str(raw.get("feature") or ""),
+            "policy": str(raw.get("policy") or ""),
+            "value": raw.get("value"),
+            "sizing": sizing or {},
+        }
 
     def _session_sizing_override(self, ts: str) -> Optional[Dict[str, int]]:
         session = _parse_dt(ts).date().isoformat()

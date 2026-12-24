@@ -456,3 +456,52 @@ def test_v2b_clean_break_floors_live_oanda_fill_to_utc_bar():
         assert plugin._is_entry_signal_bar(bar_ts, bar_ts) is True
     finally:
         tmp.cleanup()
+
+
+def test_v2b_clean_break_safety_stop_rests_at_or_low_and_closes_with_position():
+    tmp, store = make_store()
+    try:
+        inst = StrategyInstance(
+            strategy_id="clean_break_safety",
+            strategy_type="v2b_clean_break",
+            version="v1",
+            instrument="NAS100",
+            broker_instrument="NAS100",
+            account_mode="paper",
+            enabled=True,
+            timeframes="5m",
+            max_contracts=4,
+            max_open_orders=12,
+            config_json=json.dumps(
+                {
+                    "tick_size": 0.1,
+                    "entry_qty": 1,
+                    "size_model": "pyramid_outside",
+                    "max_pyramid_qty": 4,
+                    "pyramid_add_every_n": 2,
+                    "trail_at_frac": 0.6,
+                    "pyramid_safety_stop": True,
+                }
+            ),
+        )
+        store.upsert_row("strategy_instances", "strategy_id", as_row(inst))
+        engine = Engine(store=store, persist_health=False)
+        for minute, high in ((30, 101.0), (35, 101.5), (40, 102.0)):
+            engine.process_bar(Bar("NAS100", "5m", "2026-07-24T13:%02d:00+00:00" % minute, 100.0, high, 99.0, 100.5))
+        engine.process_bar(Bar("NAS100", "5m", "2026-07-24T13:45:00+00:00", 101.5, 103.0, 101.4, 102.8))
+        working = [o for o in store.read_table("orders") if o["status"] in {"submitted", "partially_filled"}]
+        safety = [o for o in working if o["bracket_role"] == "safety_stop"]
+        assert len(safety) == 1
+        assert float(safety[0]["stop_price"]) == 99.0
+        assert int(float(safety[0]["quantity"])) == 1
+        assert str(safety[0]["reduce_only"]).lower() in {"true", "1"}
+
+        engine.process_bar(Bar("NAS100", "5m", "2026-07-24T13:50:00+00:00", 102.5, 102.6, 98.5, 98.7))
+        fills = store.read_table("fills")
+        assert [f["reason"] for f in fills][-1] == "safety_stop"
+        working = [o for o in store.read_table("orders") if o["status"] in {"submitted", "partially_filled"}]
+        assert working == []
+        state = json.loads(store.read_table("strategy_state")[0]["state_json"])
+        assert state["phase"] == "closed"
+    finally:
+        tmp.cleanup()

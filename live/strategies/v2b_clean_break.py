@@ -58,6 +58,10 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             "trail_to": "entry",
             # When trail is armed, also rest a 2R target for the full book.
             "pyramid_place_2r_target": True,
+            # Pyramid books: rest a reduce-only stop at OR low for the full position
+            # from entry fill until the trail arms (resized on each add; replaced by
+            # the trail stop; cancelled with every other exit).
+            "pyramid_safety_stop": False,
             # Validation-only stress knobs (default off = parent behavior).
             "trail_delay_bars": 0,
             "miss_add_every_n": 0,
@@ -77,6 +81,16 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             "hp_ma_aligned_mult": 1.0,
             "hp_ma_fast": 9,
             "hp_ma_slow": 21,
+            # Optional causal native-width gate, same contract as v2b_scaleout.
+            # Rank the just-completed 09:30-09:45 OR against itself plus at most
+            # 59 prior completed session ranges. Missing history fails closed
+            # when the gate is enabled.
+            "use_or_width_normal_filter": False,
+            "or_width_rank_window": 60,
+            "or_width_rank_min_periods": 20,
+            "or_width_normal_low": 0.33,
+            "or_width_normal_high": 0.66,
+            "or_width_history_seed": [],
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -110,8 +124,9 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             state["pending_clean_validation"] = True
             state["entry_armed"] = False
             state["phase"] = "pending_clean_validation"
+            orders, cancels = self._refresh_safety_stop(fill.trade_id, fill.ts, state, context)
             self._commit_state(state)
-            return StrategyActions.empty()
+            return StrategyActions(orders, cancels, [], [], [])
 
         if role == "tp1":
             trade["tp1_hit"] = True
@@ -138,6 +153,8 @@ class V2BCleanBreakStrategy(StrategyPlugin):
                 )
                 orders.extend(refresh_orders)
                 cancels.extend(refresh_cancels)
+            else:
+                orders, cancels = self._refresh_safety_stop(fill.trade_id, fill.ts, state, context)
             self._commit_state(state)
             return StrategyActions(orders, cancels, [], [], [])
 
@@ -146,6 +163,7 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             "ambiguous_break_close",
             "target",
             "stop",
+            "safety_stop",
             "trail_stop",
             "boundary_stop",
             "runner_stop",
@@ -189,7 +207,7 @@ class V2BCleanBreakStrategy(StrategyPlugin):
                         context, bar.ts, "eod_close", trade_id=prior_tid or None
                     )
                 )
-                state = self._fresh_session_state(session)
+                state = self._fresh_session_state(session, prev=state)
                 state["done"] = True
                 state["phase"] = "prior_session_flatten"
                 self._commit_state(state)
@@ -203,7 +221,7 @@ class V2BCleanBreakStrategy(StrategyPlugin):
                     )
                 )
                 return StrategyActions(orders, cancels, [], levels, alerts, features)
-            state = self._fresh_session_state(session)
+            state = self._fresh_session_state(session, prev=state)
 
         if not self._in_rth(t):
             self._commit_state(state)
@@ -234,35 +252,61 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             state["or_low"] = bar.low if state.get("or_low") is None else min(float(state["or_low"]), bar.low)
             if state["or_count"] >= 3 and not state.get("or_finalized"):
                 state["or_finalized"] = True
-                state["phase"] = "armed"
-                entry = self._entry_order(bar.ts, state)
-                if entry is not None:
-                    orders.append(entry)
-                    state["entry_armed"] = True
-                    alerts.append(Alert.create(self.instance.strategy_id, "info", "v2b clean-break long stop armed"))
-                    trade = self._trade(entry.trade_id, state)
+                self._record_or_width(session, bar.ts, state)
+                width = self._or_width_gate_decision(state)
+                if not width["allowed"]:
+                    state["phase"] = "or_width_skip"
+                    state["done"] = True
                     features.append(
                         self._feature(
-                            "v2b_clean_break_or_finalized",
+                            "v2b_clean_break_or_width_skip",
                             bar,
                             state,
-                            value_ref="or_high/or_low/entry_stop",
+                            value_ref="or_high/or_low/or_width_rank",
                             metadata={
-                                "entry_stop": entry.stop_price,
-                                "entry_offset_ticks": int(self.config.get("entry_offset_ticks") or 0),
                                 "or_count": int(state.get("or_count") or 0),
-                                "entry_qty": int(trade.get("entry_qty") or entry.quantity),
-                                "hp_ma_aligned": bool(trade.get("hp_ma_aligned")),
-                                "ma_state_arm": trade.get("ma_state_arm", ""),
-                                "hp_mult_locked": trade.get("hp_mult_locked", 1.0),
-                                "max_pyramid_qty": int(
-                                    trade.get("max_pyramid_qty")
-                                    or self.config.get("max_pyramid_qty")
-                                    or 0
-                                ),
+                                "or_width": width["width"],
+                                "or_width_rank": width["rank"],
+                                "or_width_bucket": width["bucket"],
+                                "or_width_n": width["n"],
+                                "or_width_reason": width["reason"],
                             },
                         )
                     )
+                else:
+                    state["phase"] = "armed"
+                    entry = self._entry_order(bar.ts, state)
+                    if entry is not None:
+                        orders.append(entry)
+                        state["entry_armed"] = True
+                        alerts.append(Alert.create(self.instance.strategy_id, "info", "v2b clean-break long stop armed"))
+                        trade = self._trade(entry.trade_id, state)
+                        features.append(
+                            self._feature(
+                                "v2b_clean_break_or_finalized",
+                                bar,
+                                state,
+                                value_ref="or_high/or_low/entry_stop",
+                                metadata={
+                                    "entry_stop": entry.stop_price,
+                                    "entry_offset_ticks": int(self.config.get("entry_offset_ticks") or 0),
+                                    "or_count": int(state.get("or_count") or 0),
+                                    "entry_qty": int(trade.get("entry_qty") or entry.quantity),
+                                    "hp_ma_aligned": bool(trade.get("hp_ma_aligned")),
+                                    "ma_state_arm": trade.get("ma_state_arm", ""),
+                                    "hp_mult_locked": trade.get("hp_mult_locked", 1.0),
+                                    "max_pyramid_qty": int(
+                                        trade.get("max_pyramid_qty")
+                                        or self.config.get("max_pyramid_qty")
+                                        or 0
+                                    ),
+                                    "or_width": width["width"],
+                                    "or_width_rank": width["rank"],
+                                    "or_width_bucket": width["bucket"],
+                                    "or_width_n": width["n"],
+                                },
+                            )
+                        )
             self._commit_state(state)
             return StrategyActions(orders, cancels, [], levels, alerts, features)
 
@@ -692,7 +736,7 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             stop_px = float(entry)
 
         expiry = _session_expiry(ts)
-        cancels = self._cancel_open_roles(context, trade_id, {"trail_stop", "target", "stop"})
+        cancels = self._cancel_open_roles(context, trade_id, {"trail_stop", "target", "stop", "safety_stop"})
         orders: List[OrderIntent] = [
             self._reduce_order(
                 trade_id, ts, "stop", qty, stop=stop_px, role="trail_stop", expiry=expiry
@@ -707,6 +751,30 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             )
             trade["target"] = float(params["tp2"])
         return orders, cancels
+
+    def _refresh_safety_stop(
+        self,
+        trade_id: str,
+        ts: str,
+        state: Dict[str, Any],
+        context: StrategyContext,
+    ) -> tuple[List[OrderIntent], List[CancelIntent]]:
+        """Place/resize the OR-low safety stop to the current position (pre-trail only)."""
+        if not (self._is_pyramid_outside() and bool(self.config.get("pyramid_safety_stop"))):
+            return [], []
+        qty = int(context.position_quantity)
+        low = _to_float(state.get("or_low"))
+        trade = self._trade(trade_id, state)
+        if qty <= 0 or low is None or bool(trade.get("trail_armed")):
+            return [], []
+        cancels = self._cancel_open_roles(context, trade_id, {"safety_stop"})
+        trade["safety_stop"] = low
+        trade["safety_stop_qty"] = qty
+        return [
+            self._reduce_order(
+                trade_id, ts, "stop", qty, stop=low, role="safety_stop", expiry=_session_expiry(ts)
+            )
+        ], cancels
 
     def _runner_stop_order(self, trade_id: str, ts: str, state: Dict[str, Any]) -> OrderIntent:
         params = self._params(state)
@@ -917,9 +985,15 @@ class V2BCleanBreakStrategy(StrategyPlugin):
         state.setdefault("entry_bar_ts", "")
         state.setdefault("pending_clean_validation", False)
         state.setdefault("trades", {})
+        state.setdefault("or_width_history", [])
+        state.setdefault("or_width", None)
+        state.setdefault("or_width_rank", None)
+        state.setdefault("or_width_bucket", "")
+        state.setdefault("or_width_n", 0)
         return state
 
-    def _fresh_session_state(self, session: str) -> Dict[str, Any]:
+    def _fresh_session_state(self, session: str, prev: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        prev = prev or {}
         return {
             "session_date": session,
             "or_count": 0,
@@ -935,6 +1009,101 @@ class V2BCleanBreakStrategy(StrategyPlugin):
             "pending_clean_validation": False,
             "soft_exit_delay_left": 0,
             "trades": {},
+            # Persist only completed OR rows; the current session is appended
+            # after its opening range finalizes.
+            "or_width_history": list(prev.get("or_width_history") or []),
+            "or_width": None,
+            "or_width_rank": None,
+            "or_width_bucket": "",
+            "or_width_n": 0,
+        }
+
+    def _or_width_seed(self) -> List[Dict[str, Any]]:
+        rows: List[Dict[str, Any]] = []
+        for raw in self.config.get("or_width_history_seed") or []:
+            if not isinstance(raw, dict):
+                continue
+            session = str(raw.get("session_date") or "")
+            width = _to_float(raw.get("width"))
+            if len(session) != 10 or width is None or width <= 0:
+                continue
+            rows.append(
+                {
+                    "session_date": session,
+                    "width": float(width),
+                    "available_at_ts": str(raw.get("available_at_ts") or ""),
+                }
+            )
+        by_session = {str(row["session_date"]): row for row in rows}
+        return [by_session[key] for key in sorted(by_session)]
+
+    def _or_width_history(self, state: Dict[str, Any]) -> List[Dict[str, Any]]:
+        rows = list(state.get("or_width_history") or [])
+        if not rows:
+            rows = self._or_width_seed()
+            state["or_width_history"] = list(rows)
+        return rows
+
+    def _record_or_width(self, session: str, available_at_ts: str, state: Dict[str, Any]) -> None:
+        high = _to_float(state.get("or_high"))
+        low = _to_float(state.get("or_low"))
+        if high is None or low is None or high <= low:
+            state["or_width_rank"] = None
+            state["or_width_bucket"] = "invalid"
+            state["or_width_n"] = 0
+            return
+        try:
+            window = max(1, int(self.config.get("or_width_rank_window") or 60))
+            min_periods = max(1, int(self.config.get("or_width_rank_min_periods") or 20))
+        except (TypeError, ValueError):
+            window, min_periods = 60, 20
+        width = float(high - low)
+        prior = [
+            row
+            for row in self._or_width_history(state)
+            if str(row.get("session_date") or "") < session and _to_float(row.get("width")) is not None
+        ]
+        values = [float(row["width"]) for row in prior[-max(0, window - 1) :]] + [width]
+        rank: Optional[float] = None
+        bucket = "warmup"
+        if len(values) >= min_periods:
+            less = sum(value < width for value in values)
+            equal = sum(value == width for value in values)
+            rank = (less + (equal + 1.0) / 2.0) / float(len(values))
+            low_rank = float(self.config.get("or_width_normal_low") or 0.33)
+            high_rank = float(self.config.get("or_width_normal_high") or 0.66)
+            bucket = "narrow" if rank <= low_rank else "normal" if rank <= high_rank else "wide"
+        row = {
+            "session_date": session,
+            "width": width,
+            "available_at_ts": available_at_ts,
+            "rank": rank,
+            "bucket": bucket,
+            "n": len(values),
+        }
+        history = prior + [row]
+        state["or_width_history"] = history[-window:]
+        state["or_width"] = width
+        state["or_width_rank"] = rank
+        state["or_width_bucket"] = bucket
+        state["or_width_n"] = len(values)
+
+    def _or_width_gate_decision(self, state: Dict[str, Any]) -> Dict[str, Any]:
+        width = _to_float(state.get("or_width"))
+        rank = _to_float(state.get("or_width_rank"))
+        bucket = str(state.get("or_width_bucket") or "unavailable")
+        n = int(state.get("or_width_n") or 0)
+        if not bool(self.config.get("use_or_width_normal_filter")):
+            return {"allowed": True, "reason": "off", "width": width, "rank": rank, "bucket": bucket, "n": n}
+        if rank is None:
+            return {"allowed": False, "reason": "or_width_warmup", "width": width, "rank": None, "bucket": bucket, "n": n}
+        return {
+            "allowed": bucket == "normal",
+            "reason": "take" if bucket == "normal" else "or_width_%s" % bucket,
+            "width": width,
+            "rank": rank,
+            "bucket": bucket,
+            "n": n,
         }
 
     def _commit_state(self, state: Dict[str, Any]) -> None:

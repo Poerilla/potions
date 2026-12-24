@@ -48,6 +48,7 @@ Always pass `--email` (skill `potions-job-email`). Artifacts → hub root.
 | Hourly OBV × MA20 | Above/below; align vs trade |
 | Daily ATR14 | Quartiles within book |
 | Prior day/week/month range half | **aligned** = long in lower half / short in upper half; else opposed |
+| Catalog / entry-method mill columns | 82 causal 1h buckets from `live/hp_catalog` (`Catalog …`, `Entry …`). Inspect replayed tapes with `python -m live.hp_catalog_inspect`. Hub `live/state/hp_catalog/`. |
 
 ## Default books
 
@@ -86,6 +87,15 @@ prefer signals that repeat across families.
 | `*_campaigns.csv` / `all_campaigns.csv` | Annotated campaign rows |
 | `baselines.json` | Per-book n / WR / avg / net |
 | `EMAIL.txt` | Phone summary |
+
+## Catalog inspect
+
+```bash
+python -m live.hp_catalog_inspect --fills PATH --symbol XAUUSD --tf 1h --email
+python -m live.hp_catalog_inspect --campaigns PATH --symbol NQ --profile --email
+```
+
+See [`live/state/hp_catalog/SUMMARY.md`](../../../live/state/hp_catalog/SUMMARY.md).
 
 ## Related
 

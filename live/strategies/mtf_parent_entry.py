@@ -1,0 +1,551 @@
+"""Research plugin: frozen HTF parent opportunity + LTF catalog entry.
+
+Hourly P75 parent is rebuilt from completed execution bars. Pattern events
+are read from a precomputed causal cache aligned to the same tape. Fills
+occur only after ``live_after_ts``. Research only; not wired to demos.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+
+from ..models import Bar, CancelIntent, OrderIntent, StrategyActions
+from ..mtf_entry.cache import load_pattern_block
+from ..mtf_entry.p75 import P75Book
+from .base import StrategyContext, StrategyPlugin
+
+NY = "America/New_York"
+E2_PATTERNS = {
+    "fvg_retest",
+    "ob_retest",
+    "ote_retest",
+    "fib_retrace",
+    "ema_pullback",
+    "vwap_reclaim",
+    "nested_p75",
+    "boundary_reclaim",
+    "prior_day_reclaim",
+    "supertrend_flip",
+    "kama_flip",
+}
+E3_PATTERNS = {
+    "nr7_breakout",
+    "inside_bar_breakout",
+    "donchian_breakout",
+    "opening_range_breakout",
+    "rectangle_breakout",
+    "bos",
+}
+
+
+class MtfParentEntryStrategy(StrategyPlugin):
+    strategy_type = "mtf_parent_entry"
+    version = "v1"
+
+    def __init__(self, store, instance):
+        super().__init__(store, instance)
+        self.config = {
+            "parent": "hourly_p75",
+            "exec_timeframe": "1m",
+            "pattern_id": "",
+            "entry_model": "E0",
+            "risk_model": "R0",
+            "sides": "both",
+            "max_trades_per_range": 1,
+            "qty": 1,
+            "tick": 0.05,
+            "min_stop_ticks": 2,
+            "pattern_cache": "",
+            "opportunity_log": "",
+            "lag_ma_kind": "ema",
+            "lag_ma_n": 300,
+        }
+        try:
+            self.config.update(json.loads(instance.config_json or "{}"))
+        except json.JSONDecodeError:
+            pass
+        self._p75 = P75Book()
+        self._i = -1
+        self._hour_key = None
+        self._h_o = self._h_h = self._h_l = self._h_c = None
+        self._h_v = 0.0
+        self._h_last_ts = ""
+        self._range_seq = 0
+        self._trades_this_range = 0
+        self._opp_side = ""
+        self._opp_id = ""
+        self._rng_lo = None
+        self._rng_hi = None
+        self._orig_stop = None
+        self._orig_target = None
+        self._pending_flatten = False
+        self._ema300 = None
+        self._ema300_n = 0
+        self._sma_buf: List[float] = []
+        self._sma_sum = 0.0
+        self._lag_wait_closed = False
+        self._cache = None
+        cache_path = str(self.config.get("pattern_cache") or "")
+        pattern_id = str(self.config.get("pattern_id") or "")
+        if cache_path and pattern_id and pattern_id not in {"boundary_reclaim", "ema300_lag"}:
+            self._cache = {pattern_id: load_pattern_block(Path(cache_path), pattern_id)}
+        self._log_path = str(self.config.get("opportunity_log") or "")
+        if self._log_path:
+            p = Path(self._log_path)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            if not p.exists():
+                p.write_text(
+                    "event,opp_id,range_seq,side,ts,pattern,entry_model,risk_model,price,stop,target,reason\n",
+                    encoding="utf-8",
+                )
+
+    def _log(self, **row: Any) -> None:
+        if not self._log_path:
+            return
+        line = ",".join(
+            str(row.get(k, "")).replace(",", ";")
+            for k in (
+                "event",
+                "opp_id",
+                "range_seq",
+                "side",
+                "ts",
+                "pattern",
+                "entry_model",
+                "risk_model",
+                "price",
+                "stop",
+                "target",
+                "reason",
+            )
+        )
+        with open(self._log_path, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def _working_entry(self, context: StrategyContext):
+        for order in context.strategy_open_orders:
+            if str(order.reason) == "entry" or str(getattr(order, "bracket_role", "")) == "entry":
+                return order
+        return None
+
+    def _complete_hour(self, bar: Bar) -> Dict[str, Any]:
+        feat = self._p75.update(float(self._h_h), float(self._h_l), float(self._h_c))
+        feat["hour_close_ts"] = self._h_last_ts
+        feat["hour_close"] = float(self._h_c)
+        return feat
+
+    def _lag_ma_n(self) -> int:
+        return int(self.config.get("lag_ma_n") or 300)
+
+    def _lag_ma_kind(self) -> str:
+        return str(self.config.get("lag_ma_kind") or "ema").lower()
+
+    def _update_ema300(self, close: float) -> None:
+        n = self._lag_ma_n()
+        self._ema300_n += 1
+        if self._lag_ma_kind() == "sma":
+            self._sma_buf.append(float(close))
+            self._sma_sum += float(close)
+            if len(self._sma_buf) > n:
+                self._sma_sum -= self._sma_buf.pop(0)
+            self._ema300 = (self._sma_sum / float(n)) if len(self._sma_buf) >= n else None
+            return
+        alpha = 2.0 / (float(n) + 1.0)
+        if self._ema300 is None:
+            self._ema300 = float(close)
+        else:
+            self._ema300 = alpha * float(close) + (1.0 - alpha) * float(self._ema300)
+
+    def _ema300_ready(self) -> bool:
+        return self._ema300_n >= self._lag_ma_n() and self._ema300 is not None
+
+    def on_bar_close(self, bar: Bar, context: StrategyContext) -> StrategyActions:
+        if bar.timeframe != str(self.config["exec_timeframe"]) or not bar.complete:
+            return StrategyActions.empty()
+        self._i += 1
+        self._update_ema300(float(bar.close))
+        ts = pd.Timestamp(bar.ts)
+        if ts.tzinfo is None:
+            ts = ts.tz_localize(NY)
+        else:
+            ts = ts.tz_convert(NY)
+        hour_key = ts.floor("h")
+        completed = None
+        if self._hour_key is None:
+            self._hour_key = hour_key
+            self._h_o, self._h_h, self._h_l, self._h_c = float(bar.open), float(bar.high), float(bar.low), float(bar.close)
+            self._h_v = float(bar.volume or 0.0)
+            self._h_last_ts = str(bar.ts)
+        elif hour_key != self._hour_key:
+            completed = self._complete_hour(bar)
+            self._hour_key = hour_key
+            self._h_o, self._h_h, self._h_l, self._h_c = float(bar.open), float(bar.high), float(bar.low), float(bar.close)
+            self._h_v = float(bar.volume or 0.0)
+            self._h_last_ts = str(bar.ts)
+        else:
+            self._h_h = max(float(self._h_h), float(bar.high))
+            self._h_l = min(float(self._h_l), float(bar.low))
+            self._h_c = float(bar.close)
+            self._h_v += float(bar.volume or 0.0)
+            self._h_last_ts = str(bar.ts)
+        # Left-labeled hour is complete when the :59 minute closes, or on hour jump above.
+        if completed is None and ts.minute == 59 and self._hour_key == hour_key:
+            completed = self._complete_hour(bar)
+            self._hour_key = None
+
+        actions_orders: List[OrderIntent] = []
+        cancels: List[CancelIntent] = []
+        state = self.state or {}
+
+        if self._pending_flatten:
+            self._pending_flatten = False
+
+        if completed is not None and completed.get("new_range"):
+            for order in context.strategy_open_orders:
+                cancels.append(CancelIntent(self.instance.strategy_id, order.broker_order_id, "new_range_cancel"))
+            if context.position_quantity != 0:
+                side = "sell" if context.position_quantity > 0 else "buy"
+                actions_orders.append(self._market_close(str(state.get("active_trade_id") or "flat"), abs(int(context.position_quantity)), bar.ts, "new_range_flat", side))
+            self._range_seq = int(completed.get("range_seq") or self._range_seq + 1)
+            self._trades_this_range = 0
+            self._opp_side = ""
+            self._orig_stop = None
+            self._orig_target = None
+            self._lag_wait_closed = False
+            self._rng_lo = completed.get("rng_lo")
+            self._rng_hi = completed.get("rng_hi")
+            self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
+            return StrategyActions(actions_orders, cancels, [], [], [])
+
+        if completed is not None:
+            self._rng_lo = completed.get("rng_lo")
+            self._rng_hi = completed.get("rng_hi")
+
+        if context.position_quantity != 0:
+            return StrategyActions.empty()
+
+        cap = int(self.config.get("max_trades_per_range") or 0)
+        if cap > 0 and self._trades_this_range >= cap:
+            working = self._working_entry(context)
+            if working is not None:
+                cancels.append(CancelIntent(self.instance.strategy_id, working.broker_order_id, "cap_cancel"))
+                return StrategyActions([], cancels, [], [], [])
+            return StrategyActions.empty()
+
+        # Arm parent opportunity on completed H1 breakout.
+        if completed is not None and self._rng_hi is not None and self._rng_lo is not None and not self._opp_side:
+            sides = str(self.config.get("sides") or "both")
+            long_bo = bool(completed.get("long_bo")) and sides in {"long", "both"}
+            short_bo = bool(completed.get("short_bo")) and sides in {"short", "both"}
+            if long_bo or short_bo:
+                side = "long" if long_bo else "short"
+                width = float(self._rng_hi) - float(self._rng_lo)
+                if width > 0:
+                    self._opp_side = side
+                    self._opp_id = f"r{self._range_seq}_{side}_{bar.ts}"
+                    if side == "long":
+                        self._orig_stop = float(self._rng_lo)
+                        self._orig_target = float(self._rng_hi) + width
+                    else:
+                        self._orig_stop = float(self._rng_hi)
+                        self._orig_target = float(self._rng_lo) - width
+                    self._lag_wait_closed = False
+                    self._log(
+                        event="arm",
+                        opp_id=self._opp_id,
+                        range_seq=self._range_seq,
+                        side=side,
+                        ts=bar.ts,
+                        pattern=self.config.get("pattern_id"),
+                        entry_model=self.config.get("entry_model"),
+                        risk_model=self.config.get("risk_model"),
+                        stop=self._orig_stop,
+                        target=self._orig_target,
+                        reason="h1_breakout",
+                    )
+                    if str(self.config.get("entry_model")) == "E0":
+                        return self._submit_e0(bar, context, cancels)
+
+        working = self._working_entry(context)
+        if working is not None and completed is not None and str(self.config.get("sides")) == "both":
+            working_side = str(working.side)
+            opposite = (working_side == "buy" and bool(completed.get("short_bo"))) or (
+                working_side == "sell" and bool(completed.get("long_bo"))
+            )
+            if opposite:
+                cancels.append(CancelIntent(self.instance.strategy_id, working.broker_order_id, "opposite_break_cancel"))
+                self._log(event="cancel", opp_id=self._opp_id, range_seq=self._range_seq, side=self._opp_side, ts=bar.ts, reason="opposite_break")
+                self._opp_side = ""
+                return StrategyActions([], cancels, [], [], [])
+
+        if str(self.config.get("entry_model")) == "E0":
+            return StrategyActions.empty()
+        if not self._opp_side:
+            return StrategyActions.empty()
+        if working is not None:
+            return StrategyActions.empty()
+        return self._maybe_pattern_entry(bar, context)
+
+    def _submit_e0(self, bar: Bar, context: StrategyContext, cancels: List[CancelIntent]) -> StrategyActions:
+        side = "buy" if self._opp_side == "long" else "sell"
+        limit_px = float(self._rng_hi) if self._opp_side == "long" else float(self._rng_lo)
+        stop_px, target_px = self._risk_prices(limit_px, self._orig_stop, None)
+        if stop_px is None:
+            self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="invalid_e0_geometry")
+            return StrategyActions([], cancels, [], [], [])
+        trade_id = self._opp_id or f"e0_{bar.ts}"
+        self.state["pending_stop"] = stop_px
+        self.state["pending_target"] = target_px
+        self.state["pending_side"] = side
+        self.state["active_trade_id"] = trade_id
+        order = OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=trade_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=side,
+            order_type="limit",
+            quantity=int(self.config.get("qty") or 1),
+            limit_price=limit_px,
+            reason="entry",
+            requires_verification=False,
+            bracket_role="entry",
+            live_after_ts=bar.ts,
+        )
+        self._log(event="submit", opp_id=self._opp_id, side=self._opp_side, ts=bar.ts, price=limit_px, stop=stop_px, target=target_px, reason="e0_limit", entry_model="E0", risk_model=self.config.get("risk_model"))
+        return StrategyActions([order], cancels, [], [], [])
+
+    def _maybe_pattern_entry(self, bar: Bar, context: StrategyContext) -> StrategyActions:
+        pattern_id = str(self.config.get("pattern_id") or "")
+        model = str(self.config.get("entry_model") or "E1")
+        side = self._opp_side
+        long_sig = short_sig = False
+        stop_ltf = None
+        retest = None
+        trigger = None
+        if pattern_id == "ema300_lag":
+            if self._lag_wait_closed:
+                return StrategyActions.empty()
+            stop = float(self._orig_stop)
+            target = float(self._orig_target)
+            abort_stop = float(bar.low) <= stop if side == "long" else float(bar.high) >= stop
+            abort_tgt = float(bar.high) >= target if side == "long" else float(bar.low) <= target
+            if abort_stop or abort_tgt:
+                self._lag_wait_closed = True
+                self._log(
+                    event="skip",
+                    opp_id=self._opp_id,
+                    range_seq=self._range_seq,
+                    side=side,
+                    ts=bar.ts,
+                    pattern=pattern_id,
+                    stop=stop,
+                    target=target,
+                    reason="stop_before_entry" if abort_stop else "target_before_entry",
+                )
+                return StrategyActions.empty()
+            if not self._ema300_ready():
+                return StrategyActions.empty()
+            lagged = float(bar.close) < float(self._ema300) if side == "long" else float(bar.close) > float(self._ema300)
+            if not lagged:
+                return StrategyActions.empty()
+            long_sig = side == "long"
+            short_sig = side == "short"
+        elif pattern_id == "boundary_reclaim":
+            if side == "long" and self._rng_hi is not None and float(bar.low) <= float(self._rng_hi) and float(bar.close) > float(self._rng_hi):
+                long_sig = True
+                stop_ltf = float(bar.low)
+                retest = float(self._rng_hi)
+            if side == "short" and self._rng_lo is not None and float(bar.high) >= float(self._rng_lo) and float(bar.close) < float(self._rng_lo):
+                short_sig = True
+                stop_ltf = float(bar.high)
+                retest = float(self._rng_lo)
+        elif self._cache is not None and pattern_id in self._cache and 0 <= self._i < len(self._cache[pattern_id]["long"]):
+            block = self._cache[pattern_id]
+            if side == "long" and bool(block["long"][self._i]):
+                long_sig = True
+                stop_ltf = float(block["long_stop"][self._i])
+                retest = float(block["long_retest"][self._i])
+                trigger = float(block["long_trigger"][self._i])
+            if side == "short" and bool(block["short"][self._i]):
+                short_sig = True
+                stop_ltf = float(block["short_stop"][self._i])
+                retest = float(block["short_retest"][self._i])
+                trigger = float(block["short_trigger"][self._i])
+        if not ((side == "long" and long_sig) or (side == "short" and short_sig)):
+            return StrategyActions.empty()
+
+        order_side = "buy" if side == "long" else "sell"
+        tick = float(self.config.get("tick") or 0.05)
+        expected_px = float(bar.close)
+        order_type = "market"
+        limit_price = None
+        stop_price = None
+        if model == "E2":
+            if pattern_id not in E2_PATTERNS or not np.isfinite(retest):
+                self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, pattern=pattern_id, reason="e2_no_retest_level")
+                return StrategyActions.empty()
+            order_type = "limit"
+            limit_price = float(retest)
+            expected_px = limit_price
+        elif model == "E3":
+            if pattern_id not in E3_PATTERNS or not np.isfinite(trigger):
+                self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, pattern=pattern_id, reason="e3_no_native_trigger")
+                return StrategyActions.empty()
+            order_type = "stop"
+            stop_price = float(trigger)
+            expected_px = stop_price
+        stop_px, target_px = self._risk_prices(expected_px, stop_ltf, None)
+        if stop_px is None or target_px is None:
+            self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, pattern=pattern_id, reason="invalid_stop_geometry")
+            return StrategyActions.empty()
+        # original target already consumed
+        if side == "long" and expected_px >= float(self._orig_target):
+            self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, reason="target_already_reached")
+            return StrategyActions.empty()
+        if side == "short" and expected_px <= float(self._orig_target):
+            self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, reason="target_already_reached")
+            return StrategyActions.empty()
+        if abs(expected_px - stop_px) < float(self.config.get("min_stop_ticks") or 2) * tick:
+            self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="stop_too_small")
+            return StrategyActions.empty()
+        trade_id = self._opp_id
+        self.state["pending_stop"] = stop_px
+        self.state["pending_target"] = target_px
+        self.state["pending_side"] = order_side
+        self.state["active_trade_id"] = trade_id
+        kwargs: Dict[str, Any] = {}
+        if limit_price is not None:
+            kwargs["limit_price"] = limit_price
+        if stop_price is not None:
+            kwargs["stop_price"] = stop_price
+        order = OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=trade_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=order_side,
+            order_type=order_type,
+            quantity=int(self.config.get("qty") or 1),
+            reason="entry",
+            requires_verification=False,
+            bracket_role="entry",
+            live_after_ts=bar.ts,
+            **kwargs,
+        )
+        self._log(
+            event="submit",
+            opp_id=self._opp_id,
+            side=side,
+            ts=bar.ts,
+            pattern=pattern_id,
+            entry_model=model,
+            risk_model=self.config.get("risk_model"),
+            price=expected_px,
+            stop=stop_px,
+            target=target_px,
+            reason=order_type,
+        )
+        return StrategyActions([order], [], [], [], [])
+
+    def _risk_prices(self, entry_px: float, ltf_stop: Optional[float], _unused) -> tuple:
+        risk = str(self.config.get("risk_model") or "R0")
+        side = self._opp_side
+        orig_stop = float(self._orig_stop)
+        orig_target = float(self._orig_target)
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        if risk == "R0":
+            stop = orig_stop
+            target = orig_target
+        elif risk == "R1":
+            if ltf_stop is None or not np.isfinite(ltf_stop):
+                return None, None
+            stop = float(ltf_stop)
+            target = orig_target
+        elif risk == "R2":
+            if ltf_stop is None or not np.isfinite(ltf_stop):
+                return None, None
+            stop = float(ltf_stop)
+            r = abs(entry_px - stop)
+            target = entry_px + r if side == "long" else entry_px - r
+        else:  # R3
+            stop = orig_stop
+            r = abs(entry_px - orig_stop)
+            target = entry_px + r if side == "long" else entry_px - r
+        if side == "long" and not (stop < entry_px < target):
+            return None, None
+        if side == "short" and not (target < entry_px < stop):
+            return None, None
+        _ = width
+        return stop, target
+
+    def on_fill(self, fill, context: StrategyContext) -> StrategyActions:
+        if fill.reason != "entry":
+            if context.position_quantity == 0:
+                self._trades_this_range += 1
+                self._opp_side = ""
+                self._log(event="exit", opp_id=self._opp_id, ts=fill.ts, price=fill.price, reason=fill.reason)
+            return StrategyActions.empty()
+        stop_px = float(self.state.get("pending_stop") or 0.0)
+        target_px = float(self.state.get("pending_target") or 0.0)
+        side = str(self.state.get("pending_side") or fill.side)
+        exit_side = "sell" if side == "buy" else "buy"
+        qty = abs(int(fill.quantity))
+        self._log(event="entry", opp_id=self._opp_id, ts=fill.ts, price=fill.price, stop=stop_px, target=target_px, reason="filled")
+        oco = f"{fill.trade_id}_x"
+        orders = [
+            OrderIntent.create(
+                strategy_id=self.instance.strategy_id,
+                trade_id=fill.trade_id,
+                instrument=self.instance.instrument,
+                account_mode=self.instance.account_mode,
+                side=exit_side,
+                order_type="stop",
+                quantity=qty,
+                stop_price=stop_px,
+                reason="sl",
+                requires_verification=False,
+                reduce_only=True,
+                bracket_role="stop",
+                oco_group=oco,
+                live_after_ts=fill.ts,
+            ),
+            OrderIntent.create(
+                strategy_id=self.instance.strategy_id,
+                trade_id=fill.trade_id,
+                instrument=self.instance.instrument,
+                account_mode=self.instance.account_mode,
+                side=exit_side,
+                order_type="limit",
+                quantity=qty,
+                limit_price=target_px,
+                reason="tp",
+                requires_verification=False,
+                reduce_only=True,
+                bracket_role="target",
+                oco_group=oco,
+                live_after_ts=fill.ts,
+            ),
+        ]
+        return StrategyActions(orders, [], [], [], [])
+
+    def _market_close(self, trade_id: str, qty: int, ts: str, reason: str, side: str) -> OrderIntent:
+        return OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=trade_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=side,
+            order_type="market",
+            quantity=qty,
+            reason=reason,
+            requires_verification=False,
+            reduce_only=True,
+            bracket_role="close",
+            live_after_ts=ts,
+        )

@@ -35,6 +35,8 @@ LOCK_ROOT = Path(os.environ.get("POTIONS_SINGLETON_LOCK_ROOT") or (DEMO_DIR / ".
 REGISTRY_PATH = DEMO_DIR / "oanda_account_ownership.json"
 AUDIT_STATE_PATH = LOCK_ROOT / "audit_state.json"
 AUDIT_REPORT_PATH = DEMO_DIR / "SINGLETON_AUDIT.json"
+RUNNING_DAEMONS_PATH = DEMO_DIR / "RUNNING_DAEMONS.json"
+ACCOUNT_CONFIG_DIR = DEMO_DIR / "oanda_account_configs"
 EXIT_REFUSED = 3
 WATCHDOG_SECONDS = 300
 ALARM_REPEAT_SECONDS = 3600
@@ -572,13 +574,174 @@ def broker_flat(output_root: Path) -> Tuple[bool, str]:
     env = _launch_env()
     import v20  # noqa: PLC0415
 
-    api = v20.Context("api-fxpractice.oanda.com", 443, True, token=env.get("OANDA_TOKEN", ""))
-    resp = api.account.get(account_id)
+    # Default poll_timeout is 2s; practice REST often stalls longer under load.
+    api = v20.Context(
+        "api-fxpractice.oanda.com",
+        443,
+        True,
+        token=env.get("OANDA_TOKEN", ""),
+        poll_timeout=15,
+    )
+    last_exc = None
+    for attempt in range(3):
+        try:
+            resp = api.account.get(account_id)
+            break
+        except Exception as exc:  # noqa: BLE001 — v20 wraps requests timeouts
+            last_exc = exc
+            if attempt == 2:
+                return False, "account %s query failed: %s" % (account_id, type(exc).__name__)
+            time.sleep(1.5 * (attempt + 1))
+    else:
+        return False, "account %s query failed: %s" % (account_id, type(last_exc).__name__ if last_exc else "unknown")
     if resp.status != 200:
         return False, "account %s query HTTP %s" % (account_id, resp.status)
     acct = resp.get("account", 200)
     detail = "account %s openTrades=%s pendingOrders=%s" % (account_id, acct.openTradeCount, acct.pendingOrderCount)
     return int(acct.openTradeCount) == 0 and int(acct.pendingOrderCount) == 0, detail
+
+
+def _meta_paths_for_demo(demo_name: str) -> List[Path]:
+    """Account META.json files whose ``demo`` field matches ``demo_name``."""
+    out: List[Path] = []
+    if not ACCOUNT_CONFIG_DIR.is_dir():
+        return out
+    for path in sorted(ACCOUNT_CONFIG_DIR.glob("*_META.json")):
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if str(meta.get("demo") or "") == demo_name:
+            out.append(path)
+    return out
+
+
+def _read_pidfile(output_root: Path) -> Optional[int]:
+    path = Path(output_root) / "pidfile"
+    if not path.exists():
+        return None
+    try:
+        return int(path.read_text(encoding="utf-8").strip().splitlines()[0])
+    except Exception:
+        return None
+
+
+def _rel_repo(path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(REPO))
+    except Exception:
+        return str(path)
+
+
+def sync_pid_registry(
+    *,
+    output_root: Optional[Path] = None,
+    previous_pid: Optional[int] = None,
+    reason: str = "",
+) -> Dict[str, Any]:
+    """Refresh account META + ``RUNNING_DAEMONS.json`` from live pidfiles / locks.
+
+    Source of truth for the OS process is still ``<demo>/pidfile`` + ``daemon.lock``.
+    This keeps operator-facing META / inventory JSON in sync after start/restart/stop.
+
+    When ``output_root`` is set, that book's META gets ``previous_pid`` if provided, but the
+    inventory file always covers every book with a pidfile/lock/RUN_META.
+    """
+    focus = Path(output_root).resolve() if output_root else None
+    runners = {str(Path(r["output_root"]).resolve()): r for r in scan_runners()}
+    inventory: Dict[str, Any] = {
+        "updated_at": _utc_now(),
+        "reason": reason or "sync_pid_registry",
+        "books": {},
+    }
+    demo_dirs = sorted(
+        p for p in DEMO_DIR.iterdir()
+        if p.is_dir() and ((p / "pidfile").exists() or (p / "daemon.lock").exists() or (p / "RUN_META.json").exists())
+    )
+
+    updated_meta: List[str] = []
+    for demo_path in demo_dirs:
+        demo_name = demo_path.name
+        root_s = str(demo_path.resolve())
+        runner = runners.get(root_s)
+        pid = int(runner["pid"]) if runner else _read_pidfile(demo_path)
+        alive = bool(pid and _pid_alive(int(pid)))
+        focused = bool(focus and demo_path.resolve() == focus)
+        run_meta: Dict[str, Any] = {}
+        run_meta_path = demo_path / "RUN_META.json"
+        if run_meta_path.exists():
+            try:
+                run_meta = json.loads(run_meta_path.read_text(encoding="utf-8"))
+            except Exception:
+                run_meta = {}
+        # Keep RUN_META.pid aligned when the child has not rewritten it yet (parent spawn pid).
+        if pid and alive and (run_meta.get("pid") != pid or (focused and previous_pid is not None)):
+            run_meta["pid"] = int(pid)
+            if focused and previous_pid is not None:
+                run_meta["previous_pid"] = int(previous_pid)
+            if reason:
+                run_meta["pid_sync_reason"] = reason
+            run_meta["pid_synced_at"] = _utc_now()
+            run_meta_path.write_text(json.dumps(run_meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        entry: Dict[str, Any] = {
+            "demo": demo_name,
+            "pid": int(pid) if pid else None,
+            "alive": alive,
+            "account_id": run_meta.get("oanda_account_id") or run_meta.get("account_id"),
+            "instrument": run_meta.get("instrument"),
+            "strategy_id": run_meta.get("strategy_id"),
+            "started_at": run_meta.get("started_at"),
+            "cli": (runner or {}).get("cli"),
+            "pidfile": str(demo_path / "pidfile"),
+            "run_meta": str(run_meta_path) if run_meta_path.exists() else None,
+        }
+        if focused and previous_pid is not None:
+            entry["previous_pid"] = int(previous_pid)
+
+        for meta_path in _meta_paths_for_demo(demo_name):
+            # Only mutate META for the focused book (or all books on a full sync).
+            if focus is not None and not focused:
+                entry.setdefault("account_meta", []).append(_rel_repo(meta_path))
+                continue
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            # Historical / superseded account notes keep a demo= pointer but must not be rewritten.
+            if str(meta.get("status") or "").lower() in ("superseded", "retired", "archived"):
+                entry.setdefault("account_meta", []).append(_rel_repo(meta_path))
+                continue
+            old_pid = meta.get("pid")
+            meta["demo"] = demo_name
+            if pid and alive:
+                if old_pid and int(old_pid) != int(pid):
+                    meta["previous_pid"] = int(old_pid)
+                elif focused and previous_pid is not None:
+                    meta["previous_pid"] = int(previous_pid)
+                meta["pid"] = int(pid)
+                meta["daemon_status"] = "RUNNING"
+                meta["started_at"] = run_meta.get("started_at") or meta.get("started_at") or _utc_now()
+            else:
+                if meta.get("daemon_status") == "RUNNING":
+                    meta["daemon_status"] = "STOPPED"
+                if not alive and "pid" in meta:
+                    meta["previous_pid"] = meta.get("pid")
+                    del meta["pid"]
+            meta["pid_synced_at"] = _utc_now()
+            if reason:
+                meta["pid_sync_reason"] = reason
+            meta["updated_at"] = _utc_now()[:10]
+            meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            updated_meta.append(_rel_repo(meta_path))
+            entry.setdefault("account_meta", []).append(_rel_repo(meta_path))
+
+        inventory["books"][demo_name] = entry
+
+    RUNNING_DAEMONS_PATH.write_text(json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    inventory["updated_meta"] = updated_meta
+    inventory["path"] = str(RUNNING_DAEMONS_PATH)
+    return inventory
 
 
 def restart(output_root: Path, *, stop_timeout: float = 60.0, start_timeout: float = 30.0) -> int:
@@ -590,6 +753,7 @@ def restart(output_root: Path, *, stop_timeout: float = 60.0, start_timeout: flo
     argv: List[str] = []
     cwd = str(HSM)
     raw = list(holder.get("argv") or [])
+    old_pids = [int(p["pid"]) for p in runners]
     if raw and holder.get("pid") in [p["pid"] for p in runners]:
         # sys.argv under ``python -m potions.live.cli`` starts with the cli.py path.
         if raw[0].endswith("cli.py"):
@@ -627,4 +791,16 @@ def restart(output_root: Path, *, stop_timeout: float = 60.0, start_timeout: flo
             proc.pid, proc.poll() is None, ok, others, output_root / "run.log"))
         return 1
     print("demo-restart: OK single runner pid=%s holds %s" % (proc.pid, lock))
+    try:
+        # Child may take a moment to rewrite RUN_META; sync from pidfile + lock now.
+        time.sleep(1.0)
+        inv = sync_pid_registry(
+            output_root=output_root,
+            previous_pid=old_pids[0] if old_pids else None,
+            reason="demo-restart",
+        )
+        print("demo-restart: pid registry synced → %s (%d books)" % (
+            inv.get("path") or RUNNING_DAEMONS_PATH, len(inv.get("books") or {})))
+    except Exception as exc:  # noqa: BLE001 — never fail a good restart on registry I/O
+        print("demo-restart: pid registry sync warning: %s" % exc)
     return 0

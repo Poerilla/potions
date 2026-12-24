@@ -1,0 +1,124 @@
+name,family,definition,generation,typical_use
+SMA,Trend,Mean of last N closes,sma=close.rolling(N).mean(),Price>SMA bullish; SMA slope; 50/200 cross
+EMA,Trend,"Exponentially weighted mean, alpha=2/(N+1)","ema=close.ewm(span=N,adjust=False).mean()",Faster than SMA; cross or price filter
+WMA,Trend,Linearly weighted mean (recent bars heavier),"w=arange(1,N+1); wma=sum(w*x)/sum(w)",Same as SMA with less lag
+DEMA,Trend,2*EMA - EMA(EMA),"2*ema1-ema(ema1,N)",Lag-reduced MA
+TEMA,Trend,3*E1 - 3*E2 + E3,3*e1-3*e2+e3,Lag-reduced MA
+TRIMA,Trend,SMA of an SMA,"sma(sma(x,ceil(N/2)),floor(N/2)+1)",Very smooth
+HMA (Hull),Trend,"WMA(2*WMA(N/2)-WMA(N), sqrt(N))","wma(2*wma(x,N/2)-wma(x,N),int(sqrt(N)))",Low-lag smooth trend
+ZLEMA,Trend,"EMA of price + (price - price[lag]), lag=(N-1)/2","ema(x+(x-x.shift(lag)),N)",Zero-lag EMA
+KAMA,Trend,Adaptive MA; smoothing from Efficiency Ratio (Kaufman),"ER=|c-c[n]|/sum|diff|; SC=(ER*(fast-slow)+slow)^2 with fast=2/(2+1), slow=2/(30+1); KAMA+=SC*(c-KAMA)",Slope/cross; flat in chop
+VIDYA,Trend,EMA whose alpha scales with CMO/volatility ratio,alpha=2/(N+1)*abs(CMO/100); v+=alpha*(c-v),Adaptive trend
+VWMA,Trend,Volume-weighted MA,"sum(c*v,N)/sum(v,N)",Price vs VWMA
+Wilder smoothing (RMA),Trend,"EMA with alpha=1/N, used in RSI/ATR/ADX","rma=x.ewm(alpha=1/N,adjust=False).mean()",Building block
+Linear regression / TSF,Trend,Least-squares line over N bars; TSF = projected next value,"np.polyfit(range(N),x[-N:],1)","Slope sign, residual bands"
+Linreg slope / R-squared,Trend,Slope and fit quality of regression,"slope,intercept=polyfit; r2=corr^2",Trend strength filter
+Parabolic SAR,Trend,"Trailing stop that accelerates toward price (AF 0.02 step, max 0.2)",sar+=AF*(EP-sar); flip when price crosses,Flip = reversal; stop
+Supertrend,Trend,ATR bands around hl2; flips when close crosses the active band,ub=hl2+m*ATR; lb=hl2-m*ATR; ratchet bands; trend flips on close cross,Trend follower and trailing stop
+Donchian Channel,Trend,N-bar highest high / lowest low,hh=high.rolling(N).max().shift(1),Breakout above hh (Turtle: 20/55)
+Keltner Channel,Volatility,EMA +/- m*ATR,"ema(c,20)+/-2*atr(10)",Breakouts or band reversion
+Bollinger Bands,Volatility,"SMA +/- k*stdev (20, 2)","m=sma(c,20); s=c.rolling(20).std(ddof=0); m+/-2*s",Squeeze/expansion; %B
+Bollinger %B,Volatility,Position of close inside bands,(c-lower)/(upper-lower),<0 / >1 extremes
+Bollinger BandWidth,Volatility,(upper-lower)/middle,(u-l)/m,Squeeze = low percentile of BandWidth
+Ichimoku Cloud,Trend,"Tenkan(9), Kijun(26), Senkou A/B(26 fwd), Chikou(26 back)",tenkan=(hh9+ll9)/2; kijun=(hh26+ll26)/2; spanA=(t+k)/2 shifted +26; spanB=(hh52+ll52)/2 shifted +26,"Price vs cloud, TK cross"
+ADX / +DI / -DI,Trend,Wilder directional movement; ADX = smoothed DX,+DM=up move if >down move else 0; DI=100*rma(DM)/ATR; DX=100*|+DI - -DI|/(+DI + -DI); ADX=rma(DX),ADX>20-25 trending; DI cross direction
+ADXR,Trend,Average of ADX now and N bars ago,(adx+adx.shift(N))/2,Smoother ADX
+Aroon Up/Down/Osc,Trend,Bars since highest high / lowest low,100*(N-bars_since_high)/N,Up>70 & Down<30 = uptrend
+Vortex Indicator,Trend,Sum |H-L[1]| and |L-H[1]| over sum TR,VM+=|H-L[1]|; VM-=|L-H[1]|; VI+=sum(VM+)/sum(TR),VI+ crosses VI-
+Alligator (Williams),Trend,Three smoothed MAs of median price (13/8/5) shifted 8/5/3,"smma(hl2,13).shift(8) etc.",Lines intertwined = no trend
+Choppiness Index,Trend,100*log10(sum ATR1 / (HH-LL))/log10(N),"100*log10(sum(TR,N)/(hh-ll))/log10(N)",">61.8 choppy, <38.2 trending"
+Vertical Horizontal Filter,Trend,(HH-LL)/sum|diff close|,"(hh-ll)/sum(abs(c.diff()),N)",Trend vs range
+Efficiency Ratio,Trend,|net change| / sum of |changes|,abs(c-c.shift(N))/c.diff().abs().rolling(N).sum(),Noise vs trend
+Hurst exponent,Trend,"Persistence measure (>0.5 trending, <0.5 reverting)",slope of log(R/S) vs log(n) or variance-ratio,Regime filter
+Variance ratio,Trend,Var(k-day returns)/(k*Var(1-day)),vr=var(ret_k)/(k*var(ret_1)),">1 trending, <1 reverting"
+SMA crossover (golden/death),Trend,Fast SMA crossing slow SMA (50/200),"cross(sma50,sma200)",Trend regime flag
+Moving-average ribbon,Trend,"Many EMAs (e.g., 8..55) plotted together","[ema(c,n) for n in ...]; ordered = trend",Spacing = strength
+Time-series momentum,Trend,Sign of past N-month return (Moskowitz et al.),sign(close/close.shift(252)-1),Long if >0; vol-scale
+Rate of change (ROC),Momentum,Percent change over N,100*(c/c.shift(N)-1),Zero cross / ranking
+Momentum,Momentum,c - c[N],c-c.shift(N),Zero cross
+RSI,Momentum,100-100/(1+RS); RS=avg gain/avg loss (Wilder 14),"delta=c.diff(); up=rma(delta.clip(lower=0),14); dn=rma(-delta.clip(upper=0),14); rsi=100-100/(1+up/dn)",70/30; divergences; Cardwell ranges
+Connors RSI,Momentum,"Avg of RSI(3), RSI of streak(2), percent rank ROC(100)",(rsi3+rsi_streak2+pctrank_roc100)/3,<10 oversold mean reversion
+Stochastic (%K/%D),Momentum,(C-LL)/(HH-LL)*100; %D = SMA of %K,"k=100*(c-ll14)/(hh14-ll14); d=sma(k,3)",80/20; cross
+Stochastic RSI,Momentum,Stochastic applied to RSI,"(rsi-min(rsi,N))/(max(rsi,N)-min(rsi,N))",Faster RSI
+Williams %R,Momentum,-100*(HH-C)/(HH-LL),-100*(hh-c)/(hh-ll),-20/-80
+MACD,Momentum,EMA12-EMA26; signal EMA9; histogram,"macd=ema(c,12)-ema(c,26); sig=ema(macd,9); hist=macd-sig","Cross, zero line, divergence"
+PPO,Momentum,MACD in percent,100*(ema12-ema26)/ema26,Comparable across symbols
+APO,Momentum,EMA fast - EMA slow,"ema(c,fast)-ema(c,slow)",Absolute MACD line
+TRIX,Momentum,ROC of triple EMA,"pct_change(ema(ema(ema(c,N),N),N))*100",Zero cross
+CCI,Momentum,(TP - SMA(TP))/(0.015*MeanDev),"tp=(h+l+c)/3; (tp-sma(tp,20))/(0.015*mad)",+/-100 breakouts
+CMO (Chande),Momentum,100*(sumUp-sumDn)/(sumUp+sumDn),100*(su-sd)/(su+sd),+/-50
+Awesome Oscillator,Momentum,SMA5(hl2)-SMA34(hl2),"sma(hl2,5)-sma(hl2,34)","Saucer, twin peaks, zero cross"
+Accelerator Oscillator,Momentum,AO - SMA5(AO),"ao-sma(ao,5)",Change in momentum
+Ultimate Oscillator,Momentum,"Weighted avg of BP/TR over 7,14,28",(4*A7+2*A14+A28)/7*100,Divergence rules
+Fisher Transform,Momentum,Gaussianize normalized price,x=0.33*2*((hl2-ll)/(hh-ll)-0.5)+0.67*x[1]; F=0.5*ln((1+x)/(1-x))+0.5*F[1],Turns at extremes
+Detrended Price Oscillator,Momentum,Close - SMA shifted back N/2+1,"c-sma(c,N).shift(N//2+1)",Cycle length
+Know Sure Thing (KST),Momentum,Weighted sum of four smoothed ROCs,sum(w_i*sma(roc_i)),Zero/signal cross
+Coppock Curve,Momentum,WMA10 of ROC14+ROC11,"wma(roc(c,14)+roc(c,11),10)",Long-term buy signals
+Balance of Power,Momentum,(C-O)/(H-L),(c-o)/(h-l),Buyer vs seller control
+Qstick,Momentum,MA of (close-open),"sma(c-o,N)",Candle body bias
+Forecast Oscillator,Momentum,Percent diff between price and TSF,100*(c-tsf)/c,Above/below zero
+Elder Ray,Momentum,Bull power = High - EMA13; Bear power = Low - EMA13,h-ema13; l-ema13,Pullback timing
+Schaff Trend Cycle,Momentum,"Stochastic of MACD, twice",stoch(stoch(macd)),Fast cycle
+Mesa Sine Wave (Ehlers),Cycle,Dominant cycle phase sine/lead-sine,Hilbert/phase from cycle period,Lead crosses = turning points
+Ehlers Super Smoother,Trend,2-pole low-pass IIR filter,a1=exp(-1.414*pi/N); c2=2*a1*cos(1.414*pi/N); c3=-a1^2; c1=1-c2-c3; f=c1*(x+x1)/2+c2*f1+c3*f2,Low-lag smoothing
+Ehlers Instantaneous Trendline,Trend,Cycle-adaptive trend,Cybernetic Analysis formulas,Trend/countertrend mode
+Laguerre RSI,Momentum,RSI on Laguerre filter,Laguerre filter with gamma then RSI form,Smooth 0-1 oscillator
+True Range,Volatility,"max(H-L,|H-Cprev|,|L-Cprev|)","np.maximum.reduce([h-l,(h-c1).abs(),(l-c1).abs()])",Base of ATR
+ATR,Volatility,Wilder smoothed True Range,"rma(tr,14)","Stops, sizing, normalization"
+NATR / ATR%,Volatility,100*ATR/Close,100*atr/c,Cross-market comparison
+Historical volatility,Volatility,"Stdev of log returns, annualized",np.log(c).diff().rolling(N).std()*sqrt(252),Vol targeting
+Parkinson / Garman-Klass / Yang-Zhang,Volatility,Range-based vol estimators using OHLC,Parkinson: sqrt(1/(4N ln2)*sum(ln(H/L)^2)),Efficient vol estimate
+Chaikin Volatility,Volatility,ROC of EMA(H-L),"100*(ema(hl,10)/ema(hl,10).shift(10)-1)",Expansion/contraction
+Mass Index,Volatility,Sum of EMA(H-L)/EMA(EMA(H-L)) over 25,"sum(ema9(hl)/ema9(ema9(hl)),25)",Reversal bulge >27 then <26.5
+Ulcer Index,Volatility,RMS of percent drawdown,sqrt(mean(((c-rollmax)/rollmax*100)^2)),Downside risk
+Standard deviation / variance / std error,Volatility,Dispersion of price over N,c.rolling(N).std(),"Band widths, z-scores"
+Z-score,Volatility,(c-mean)/stdev,(c-sma)/std,Mean-reversion entry beyond +/-2
+Percent rank / IBS,Volatility,Percentile of value in lookback; IBS=(C-L)/(H-L),c.rolling(N).rank(pct=True),IBS<0.2 reversion setups
+Narrow Range NR4/NR7,Volatility,Bar with smallest range of last 4/7,(h-l)==(h-l).rolling(7).min(),Breakout of NR bar
+Inside / outside bar,Volatility,Bar within / beyond prior range,h<h1&l>l1 ; h>h1&l<l1,Breakout/trap triggers
+ATR trailing stop / Chandelier,Volatility,HH(N) - k*ATR,hh22-3*atr22,Trend stop
+Average Daily Range (ADR),Volatility,Mean of daily H-L,(h-l).rolling(N).mean(),Day range expectation
+Daily P75 range (project-style),Volatility,"75th percentile of trailing daily ranges, no lookahead",range.rolling(N).quantile(0.75).shift(1),Range-breakout threshold
+OBV,Volume,"Running total, + volume on up close, - on down",(sign(c.diff())*v).cumsum(),"Divergence, trend confirm"
+A/D Line (Chaikin),Volume,Cumulative CLV*Volume; CLV=((C-L)-(H-C))/(H-L),(clv*v).cumsum(),Accum/distribution
+Chaikin Oscillator,Volume,EMA3(AD)-EMA10(AD),"ema(ad,3)-ema(ad,10)",Momentum of AD
+Chaikin Money Flow,Volume,"sum(CLV*V,N)/sum(V,N)",(clv*v).rolling(20).sum()/v.rolling(20).sum(),>0 buying
+MFI,Volume,RSI using typical price x volume,100-100/(1+pos_flow/neg_flow),80/20
+VWAP,Volume,"Cumulative(price*vol)/cumulative vol, reset per session",(tp*v).cumsum()/v.cumsum(),Intraday fair value
+Anchored VWAP,Volume,"VWAP from a chosen anchor bar (swing, gap, event)",cumsum from anchor,Support/resistance from event
+VWAP bands,Volume,VWAP +/- k*volume-weighted stdev,vwap+/-k*std,Intraday extremes
+Volume profile / POC / VAH / VAL,Volume,Volume by price; POC peak; Value Area ~70%,"histogram(price, weights=volume)",Acceptance/rejection levels
+Relative volume,Volume,Volume / avg volume at same time-of-day,v/v.rolling(N).mean(),Participation filter
+Force Index,Volume,"(C-Cprev)*V, EMA13","ema((c-c1)*v,13)",Pressure
+Ease of Movement,Volume,((H+L)/2-(Hp+Lp)/2)/(V/(H-L)),midmove/(v/(h-l)),Movement per volume
+Klinger Volume Oscillator,Volume,EMA34-EMA55 of volume force,trend-signed volume force,Long-term money flow
+Volume Oscillator,Volume,(EMA short vol - EMA long vol)/EMA long,,Volume surge
+NVI / PVI,Volume,Index updated only on lower/higher volume days,nvi*=1+ret if v<v1,Smart vs crowd money
+Market Facilitation Index,Volume,(H-L)/V,(h-l)/v,Bill Williams
+Williams AD,Volume,Accumulation using true high/low,,Divergence
+Delta / cumulative delta,Volume,Ask-volume minus bid-volume (needs tick/order flow data),sum(ask_vol)-sum(bid_vol),Aggression
+Open interest change,Volume,Futures OI delta vs price,,OI up + price up = new longs
+Pivot points (classic),Levels,P=(H+L+C)/3; R1=2P-L; S1=2P-H; R2=P+(H-L); S2=P-(H-L),from prior session,Intraday S/R
+Camarilla / Woodie / Fibonacci pivots,Levels,Pivot variants with different multipliers,,S/R
+Fibonacci retracement,Levels,23.6/38.2/50/61.8/78.6% of swing,lo+(hi-lo)*(1-r),Pullback targets
+Fibonacci extension,Levels,127.2/161.8% projection,,Targets
+Previous day/week/month H L C,Levels,Prior-period extremes and close,h.shift(1) at session,Liquidity/targets
+Opening range (ORB),Levels,High/low of first N minutes,,Breakout
+Initial balance,Levels,First hour range (market profile),,Range extension
+Round numbers / psychological levels,Levels,Multiples of 50/100/1000,,Reaction zones
+Swing high/low (pivot),Structure,High greater than k bars each side (confirmed after k bars),"h==h.rolling(2k+1,center=True).max()  (confirm at i+k)",Structure base
+ZigZag,Structure,Connect swings exceeding x% / ATR move,,Waves; repaints
+Fractals (Williams),Structure,5-bar pivot,,Stops/structure
+Gann swing,Structure,Swing logic with inside-bar rules,,Trend swings
+Heikin-Ashi,Trend,HAclose=(O+H+L+C)/4; HAopen=(HAo[1]+HAc[1])/2,,Smoothed candles
+Renko / Range bars,Trend,Fixed-size price bricks,,Noise filter
+Point & Figure,Trend,X/O columns on box size and reversal,,Counting targets
+Relative strength vs index,Relative,Asset/benchmark ratio and its MA,ratio=c/bench,Rotation
+Rolling beta / correlation,Relative,Cov/var vs benchmark,c.pct_change().rolling(N).corr(bench),Regime
+Seasonality / time-of-day stats,Time,Mean return by hour/weekday/month,groupby,Calendar filters
+Gap size,Price,Open - prior close,o-c.shift(1),Gap fill / go
+Distance from MA in ATRs,Price,(c-sma)/ATR,(c-sma)/atr,Extension filter
+Squeeze (TTM),Volatility,BB inside KC then momentum release,bb_upper<kc_upper & bb_lower>kc_lower,Breakout trigger
+Relative Vigor Index,Momentum,Close-open vs high-low smoothed,,Cross signal
+Elder Impulse,Momentum,Color from EMA13 slope and MACD hist slope,,No-trade vs go filter
+DMI trend strength + RSI regime (Cardwell),Momentum,"RSI 40-80 bull range, 20-60 bear",,Regime read

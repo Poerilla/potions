@@ -363,7 +363,10 @@ def path_kpis(daily: pd.DataFrame, equity_col: str = "equity") -> Dict[str, Any]
     strat_rets = strat_eq.pct_change().fillna(0.0)
     dd = drawdown_stats(strat_eq)
     sharpe, sortino = sharpe_sortino(strat_rets)
-    years = max((daily["date"].iloc[-1] - daily["date"].iloc[0]).days / 365.25, 1e-9)
+    # Same-day practice sleeves do not have a meaningful annualized metric, but
+    # still pass through this helper before short-window fields are removed.
+    # A one-day floor prevents numeric overflow during that intermediate step.
+    years = max((daily["date"].iloc[-1] - daily["date"].iloc[0]).days / 365.25, 1.0 / 365.25)
     total_ret = float(strat_eq.iloc[-1] / START_EQUITY - 1.0)
     cagr = float((strat_eq.iloc[-1] / START_EQUITY) ** (1.0 / years) - 1.0) if years > 0 else 0.0
     max_dd_abs = abs(dd["max_dd_usd"])

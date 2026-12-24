@@ -7,4 +7,6 @@ alwaysApply: true
 
 Before starting, stopping, restarting, or relaunching any `live/demo` daemon (OANDA practice or paper), read and follow `.cursor/skills/potions-demo-start-stop/SKILL.md`. Run the broker-flat pre-flight, use `demo-restart` for restarts, and run `demo-singleton-audit` before and after.
 
+After every start/stop/restart, confirm pids are synced across `pidfile`, `RUN_META.json`, `oanda_account_configs/*_META.json`, and `RUNNING_DAEMONS.json` (`demo-sync-pids` if the runtime did not already print a registry sync).
+
 Never delete `pidfile` / `daemon.lock` / `live/demo/.locks/*`, and never `kill` + `--daemon` as a restart.

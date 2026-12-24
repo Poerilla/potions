@@ -43,6 +43,15 @@ OUT_ROOT = REPO / "live" / "state" / "_oanda_live_sim_reconcile"
 # kind=direct: module.strategy_config_payload(**kwargs)
 # kind=v2b_spec: common.strategy_config_payload(module.SPEC)
 FRESH_PAYLOAD: Dict[str, Dict[str, Any]] = {
+    "nas100_v2b_normal_width_oanda": {
+        "kind": "v2b_spec",
+        "module": "potions.live.demo.nas100_v2b_normal_width_oanda",
+    },
+    "us30_monday_fib70_cont_oanda": {
+        "kind": "direct",
+        "module": "potions.live.demo.us30_monday_or_oanda",
+        "kwargs": {},
+    },
     "usdjpy_monday_or_ungated_oanda": {
         "kind": "direct",
         "module": "potions.live.demo.usdjpy_monday_or_ungated_oanda",
@@ -87,6 +96,8 @@ FRESH_PAYLOAD: Dict[str, Dict[str, Any]] = {
 }
 
 ENTRY_REASONS = {"entry"}
+# Stop entries on 5m-signal books fill inside the bar; the replay stamps the bar start.
+FUZZY_MINUTES = {"v2b_clean_break": 4}
 
 
 def _parse_ts_minute(ts: str) -> Optional[int]:
@@ -363,6 +374,39 @@ def _match_report(
     }
 
 
+def _pin_shadow_book(demo_name: str, demo_dir: Path, cfg: Dict[str, Any], since: Optional[str]) -> Optional[str]:
+    """Point-in-time shadow book for the replay window.
+
+    The live ``shadow_campaigns.json`` keeps growing; replaying old sessions against today's
+    rolling WR/PF gate blocks (or unblocks) sessions the daemon decided differently. Truncate the
+    book to the campaigns appended before ``since`` (from PROGRESS.log ``shadow append`` lines) and
+    return a note, or None when the config has no shadow book.
+    """
+    path = str(cfg.get("shadow_campaigns_path") or "").strip()
+    if not path:
+        return None
+    from potions.live.asia_range_shadow import load_shadow_book  # noqa: WPS433
+
+    nets = load_shadow_book(Path(path))
+    keep = len(nets)
+    since_day = (since or "")[:10]
+    prog = demo_dir / "PROGRESS.log"
+    if since_day and prog.exists():
+        import re  # noqa: WPS433
+
+        pat = re.compile(r"shadow append session=(\d{4}-\d{2}-\d{2}) .* n=(\d+)")
+        for line in prog.read_text(errors="replace").splitlines():
+            m = pat.search(line)
+            if m and m.group(1) >= since_day:
+                keep = min(keep, int(m.group(2)) - 1)
+                break
+    pinned = OUT_ROOT / demo_name / "shadow_asof.json"
+    pinned.parent.mkdir(parents=True, exist_ok=True)
+    pinned.write_text(json.dumps({"nets": nets[:keep], "meta": {"source": path, "asof": since_day}}), encoding="utf-8")
+    cfg["shadow_campaigns_path"] = str(pinned)
+    return "shadow book pinned to %d/%d campaigns (as of %s)" % (keep, len(nets), since_day or "now")
+
+
 def reconcile_one(demo_name: str, *, also_fresh: bool, since: Optional[str] = None) -> Dict[str, Any]:
     demo_dir = DEMO_ROOT / demo_name
     inst = _load_instance(demo_dir)
@@ -375,6 +419,7 @@ def reconcile_one(demo_name: str, *, also_fresh: bool, since: Optional[str] = No
 
     bars = _bars_for_demo(demo_dir, instrument, timeframes)
     started = since or _started_at_iso(demo_dir)
+    shadow_note = _pin_shadow_book(demo_name, demo_dir, live_cfg, started)
     live_entries_all = _load_entries(demo_dir / "state" / "fills.csv")
     # Score against the current daemon epoch (RUN_META.started_at). Older fills remain
     # on disk for PnL forensics but must not fail reconcile after an intentional
@@ -390,6 +435,8 @@ def reconcile_one(demo_name: str, *, also_fresh: bool, since: Optional[str] = No
         "live_entries_all": len(live_entries_all),
         "drift": drift,
     }
+    if shadow_note:
+        result["shadow"] = shadow_note
     if not bars:
         result["status"] = "SKIP"
         result["reason"] = "no bars"
@@ -409,13 +456,15 @@ def reconcile_one(demo_name: str, *, also_fresh: bool, since: Optional[str] = No
     # Seeded history (ST+PMC 1h CSV) can fire entries before the daemon started —
     # only score sim entries at/after RUN_META.started_at.
     sim_live = _filter_entries_after(sim_live, started)
-    live_vs = _match_report(live_entries, sim_live)
+    live_vs = _match_report(live_entries, sim_live, fuzzy_minutes=FUZZY_MINUTES.get(strategy_type, 2))
     result["live_cfg_replay"] = live_vs
 
     if also_fresh and fresh is not None:
         # Keep demo routing flags so fill_price semantics stay close; overlay fresh risk keys.
         merged = dict(live_cfg)
         merged.update(fresh)
+        if shadow_note:
+            merged["shadow_campaigns_path"] = live_cfg["shadow_campaigns_path"]
         sim_fresh = _replay(
             label="fresh_cfg",
             demo_name=demo_name,
@@ -427,7 +476,7 @@ def reconcile_one(demo_name: str, *, also_fresh: bool, since: Optional[str] = No
             bars=bars,
         )
         sim_fresh = _filter_entries_after(sim_fresh, started)
-        result["fresh_cfg_replay"] = _match_report(live_entries, sim_fresh)
+        result["fresh_cfg_replay"] = _match_report(live_entries, sim_fresh, fuzzy_minutes=FUZZY_MINUTES.get(strategy_type, 2))
 
     if live_vs.get("match"):
         result["status"] = "DRIFT" if drift else "MATCH"
@@ -477,9 +526,11 @@ def main() -> int:
                 % (live_vs.get("fuzzy_unmatched_live"), live_vs.get("fuzzy_unmatched_sim"))
             )
         elif live_vs and live_vs.get("fuzzy_match") and not live_vs.get("match"):
-            notes.append("±2m side/qty ok")
+            notes.append("±%dm side/qty ok" % FUZZY_MINUTES.get(r.get("strategy_type"), 2))
         if r.get("reason"):
             notes.append(str(r["reason"]))
+        if r.get("shadow"):
+            notes.append(str(r["shadow"]))
         fresh_vs = r.get("fresh_cfg_replay")
         if (
             fresh_vs is not None

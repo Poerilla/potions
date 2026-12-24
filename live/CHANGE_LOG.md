@@ -1,5 +1,331 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-24 — Regime Atlas Asia ADX and MNQ Wednesday Engine validation
+
+- Added a frozen A0-A6/B0-B5 Engine+PaperBroker validation with D-1 Asia ADX direction sizing, causal Wednesday skipped-campaign shadows, incumbent shifted entries, exact campaign R/MAE/MFE, intrabar stress, block/matched/shift nulls, LOYO, concentration, BH correction, charts, and playbacks. All 13 variants report zero causality violations; defaults remain off.
+- Asia archived N/S 7.23 is not a corrected-plugin known answer: its nominal S_3_1_3 path effectively emitted 1/1/5 exits and filled EOD at the completed decision bar. The separated causal 3/1/3 A0 is N/S 6.60. A1 short-only D-1 ADX>=25 is N/S 9.50 and clears the frozen standalone robustness criterion; five bounded existing basket substitutions improve full and holdout N/S. It remains paper/shadow research.
+- MNQ fee-adjusted B0 known answer passes at N/S 4.54. B2 Wednesday first-campaign shift reaches N/S 9.01 but fails week-block uncertainty after BH; B1 skip is fragile. Added explicit virtual-skip and executed-shift playbacks. No live, demo, daemon, funding, or incumbent configuration change. Hub `live/state/regime_atlas_engine_validation/`; DSR `TRL-REGIME-ATLAS-ASIA-ADX-ENGINE-20261224` and `TRL-REGIME-ATLAS-MNQ-WEDSHIFT-ENGINE-20261224`.
+
+## 2026-12-23 — Regime Atlas priority matched replay and attribution
+
+- Added `live.regime_atlas_priority_followups` and an optional research-only session-date input to the NAS100 clean-break validation driver. The NAS matched Engine replay uses identical plugin, sizing, risk, spread, slippage, and fee settings; all 156 retained units have exact fill/P/L parity and both books have zero timing/causality violations.
+- NAS100 quarter-start remains profitable but fails promotion: 93 trades / $3,634 / N/S 6.00 versus baseline 1,166 / $9,449 / N/S 6.18. MNQ sequence/side/era controls explain only 25–30% of the Thursday-Wednesday gap; adjusted gap +$296, week-cluster CI [$27, $578].
+- USDJPY Asia ADX strength, not side composition, drives the raw effect: $382 lift, $376 side-standardized, $6 composition. USDJPY top-ATR quartile is +0.148R after exact submitted-stop initial-risk normalization, but fails max-T p=0.120 and year-bootstrap CI [-0.089, 0.402]R. No candidate promotes; no demo/live/funding change.
+- Hub `live/state/regime_atlas_priority_followups/`. Ledgers `brl_0d185db04b23`, `brl_bd3f938eda99`, `brl_ce0511e6f388`, `brl_07e8003e27a9`. Superseded JPY-scaled Asia row `brl_e8bc8f34b8de` is retained as `FAILED` for auditability.
+
+## 2026-12-23 — Regime Atlas four-lead robustness follow-up
+
+- Added `live.regime_atlas_lead_followup`: 4,486 campaign observations, 23 frozen neighboring definitions, and 1,999 circular-shift max-T/year resamples. It uses completed D-1 ADX/ATR, entry-calendar labels, day-cluster sensitivity, pre-2024/2024+, year deletion, side checks, and top-winner deletion. No Engine or live state change.
+- MNQ Thursday is the cleanest replay lead: n=127, +$345 signed expectancy, max-T p=0.0045, day-cluster p=0.015, 6/6 positive years and both sides positive. NAS100 first-five quarter sessions is the second replay lead: n=93, +$45, max-T p=0.0145, 8/9 positive assessable years; sessions 3-5 drive it.
+- Asia ADX>=25 remains a short-side watchlist interaction despite max-T p=0.0095 because it does not replicate in USDJPY Monday OR. USDJPY top-ATR quartile remains a long/recent-concentrated watchlist item despite p=0.037: 21 qualifying 2024+ campaigns and 14/21 positive years. No gate promoted.
+- Corrected Regime Atlas calendar coverage: 37 MNQ entries after 2026-06-01 had inherited the final `MONDAY` label. Formula-known labels now extend through the campaign horizon; SPY-session-dependent windows beyond the frozen SPY source are `UNKNOWN`. Refreshed atlas has 0/878 dual-FDR findings. Hub `live/state/regime_atlas_lead_followup/`; final ledger `brl_6c71498e2623`; DSR `TRL-REGIME-ATLAS-LEADS-20261223`.
+
+## 2026-12-23 — Regime Atlas causal priority pilot
+
+- Added reusable `live.regime_atlas` attribution over 16 frozen books: 14,292 campaigns, 73,382 existing daily close-mark observations, 503,605 point-in-time label rows after the calendar-horizon correction, and separate entry/exposure outputs. No minute Engine rerun or live state change.
+- Frozen 48 univariate calendar, political, macro and market-state definitions before outcomes. D-1 close features and `effective_timestamp <= entry_timestamp` pass with zero timestamp violations; missing pre-history and absent vintages remain `UNKNOWN`.
+- After the calendar-horizon correction, across 878 assessable comparisons none passes both circular-shift and year-block BH q<=0.10. Raw Asia ADX, NAS clean-break quarter-start, MNQ weekday, and USDJPY Monday ATR leads remain exploratory in the broad atlas. EMA400 is positive 17/24 years; top-two positive years contribute 31.8% of positive-year profit.
+- Added `.cursor/skills/potions-regime-atlas/`. Hub `live/state/regime_atlas/`; ledger `brl_4a21f5bb46b3`; DSR `TRL-REGIME-ATLAS-PILOT-20261223`. Research only; no gate, sizing, demo, account or funding change.
+
+## 2026-12-23 — USDJPY Monday OR hourly/daily P75 day filter
+
+- Checked whether USDJPY Monday OR `M2_S3_R1` skip Aug/Sep improves when kept only on days with a causal hourly P75 candle and/or daily P75 candle.
+- Causal keep-filters do not lift closed net and closed N/S together. Prior-day hourly P75 keeps 180 / $43,736 / N/S 3.97 versus baseline 1,907 / $294,050 / N/S 14.48. Prior-day daily P75 keeps 5 campaigns. Pre-entry same-day hourly P75 keeps 154 / $32,649 / N/S 3.18.
+- Stance: reject the filter. Retain the unfiltered Monday OR book. Hub `live/state/usdjpy_monday_or_p75_day_filter/`. Ledger `brl_b47e86a8ff43`. DSR `TRL-USDJPY-MONDAY-OR-P75-DAY-20261223`. Research only. No demo change.
+
+## 2026-12-23 — M1 gold basket and Cap1 pair rerun
+
+- Reran the gold-containing half-size Cap1 pairs, named trio, and H1-H8 baskets on the three M1 gold tapes from the gold-sleeve table: original Cap1 M1 E0, EMA400 lag, and VWAP reclaim. Partner tapes stayed frozen. Frozen H1 pair and certified H hubs were not overwritten.
+- All three M1 gold books remain Cap1. Best pair is still USDJPY Monday OR. EMA400 pair N/S 13.36 beats the retired H1 pair 12.75. NAS100 v2b is not the best partner. Research only. No demo change.
+- Hub `live/state/cfd_fx_m1_gold_basket_rerun/`. Ledger `brl_8dc311c858cf`. DSR `TRL-CFD-FX-M1-GOLD-BASKET-RERUN-20261223`.
+
+## 2026-12-23 — XAUUSD MTF Pass-1 realism and value checkpoint
+
+- Read-only audit froze the 21 completed Pass-1 books plus EMA300/SMA200/EMA400 while PID 473487 continued untouched. Across 24 books, 39,338 fills are strictly after `live_after_ts`; EMA400 is a true prior-to-current close cross on 716/716 entries.
+- Clean order timing does not establish forward equivalence: every feature snapshot table is empty, the plugin does not persist P75/EMA/hour/opportunity state, and catalog caches are positional with length-only readiness. Entry-minute brackets also cannot execute until the next M1 bar; `bb_squeeze` has 8 such touches and EMA400 has 0.
+- `bb_squeeze` full-sample lift is entirely recent: versus E0 it is -$18,689 before 2024 and +$84,498 in 2024 through March 2026. EMA400 is +$6,197 before 2024 and +$55,918 after. No distinct candidate passes year-block sign flips plus BH (minimum q=0.480); all improvement intervals cross zero.
+- Stance: continue research, no promotion. EMA400 is the strongest prospective shadow candidate; `bb_squeeze` is a recent-regime lead. Earlier "supersedes" wording is restricted to the in-sample Engine ranking. Hub `live/state/mtf_entry_research/reviews/realism_value_checkpoint_20261223/`. Ledger `brl_8fc33eefb574`. No worker, demo, account, or funding change.
+
+## 2026-12-23 — MNQ v2b 1m P75-open session filter
+
+- Tested the NAS100/SPX500 P75-open sit-out on causal MNQ Engine books: keep a complete OR session only if at least one 09:30-09:44 1m candle is a causal 1m P75 range bar.
+- Primary prior-opposed `S_1_1_3` does not lift: complete-OR $121,311 / −$15,318 / N/S 7.92 vs P75-open $77,032 / −$10,402 / N/S 7.41. Refresh remains negative.
+- Plain `S_1_0_0` / `S_0_1_0` improve full-sample N/S, but refresh stays negative and nulls fail BH. Plain `S_1_1_0` does not lift.
+- Hub `live/state/mnq_v2b_p75_open_filter/`. Ledger `brl_64a3cee823d1`. DSR `TRL-MNQ-V2B-P75OPEN-20261223`. Research only. No demo change.
+
+## 2026-12-22 — XAUUSD Donchian Engine M1 verification
+
+- Dedicated Engine+PaperBroker M1 replay of hourly P75 both cap1 Donchian-20 close-cross after the futures EMA300 lag study.
+- Book: 846 / $123,849 / −$40,254 / N/S 3.08, refresh $43,313, 0 causality violations. Matches Pass-1 Donchian. Cache known-answer passed.
+- Donchian remains below EMA400 lag 716 / $172,348 / N/S 8.06, the gold both-cap1 ranking lead on the 1-minute tape.
+- Hub `live/state/mtf_entry_research/donchian_engine/`. Ledger `brl_27c77aa91cce`. DSR `TRL-XAUUSD-DONCHIAN-ENGINE-20261222`. Research only. No demo change.
+
+## 2026-12-22 — Futures hourly P75 M1 EMA300 lag versus matched E0
+
+- Replayed NQ, MNQ, ES, MES, YM, MYM through Engine+PaperBroker M1: matched E0 then frozen EMA300 lag. Both cap1 S_0_1_0, fee $1.50, prior-day front when overlapping listings exist.
+- Lift 5 / 6. NQ no lift. MNQ, ES, MES, YM, MYM lifted on net and N/S. All 12 books 0 causality violations. EMA300 known-answer passed on every tape.
+- YM lag 568 / $65,496 / N/S 2.62 and MYM lag 258 / $5,172 / N/S 3.86 are the strongest futures lifts. NQ lag worsened to 566 / −$68,949 / N/S −0.44.
+- Hub `live/state/mtf_entry_research/ema300_lag_futures/`. Ledger `brl_69b8ba80face`. DSR `TRL-FUTURES-EMA300-LAG-20261222`. Research only. No demo change.
+
+## 2026-12-22 — EMA400 lag dethrones and supersedes banked hourly P75 both cap1
+
+- Ranking source of truth is the 1-minute Engine tape. Original hourly P75 both cap1 on that tape is M1 E0 780 / $110,233 / −$32,883 / N/S 3.35, refresh $5,462.
+- EMA400 lag on the same 1-minute tape is 716 / $172,348 / −$21,392 / N/S 8.06, refresh $61,380, 0 causality violations. EMA400 lag dethrones the banked original P75 hourly both cap1 and supersedes it as the gold both-cap1 ranking lead.
+- The retired H1-tape book remains the historical hourly reference: 874 / $174,311 / −$22,958 / N/S 7.59, refresh $51,616. Pass-1 remains incomplete. No demo change.
+
+## 2026-12-22 — EMA400 lag is the strongest Engine-verified M1 gold entry
+
+- Ranking note: XAUUSD EMA400 lag is now the strongest completed Engine+PaperBroker M1 gold entry configuration. Book: 716 / $172,348 / −$21,392 / N/S 8.06, refresh $61,380, 0 causality violations.
+- It leads EMA300 lag 731 / $155,310 / N/S 6.79, RSI reclaim 803 / $155,251 / N/S 6.08, Donchian 846 / $123,849 / N/S 3.08, and minute E0 780 / $110,233 / N/S 3.35. Pass-1 remains incomplete. EMA400 lag supersedes banked hourly P75 both cap1 on the 1-minute tape. No demo change.
+
+## 2026-12-22 — XAUUSD EMA300 lag MA200/EMA400 sensitivity
+
+- Replayed the same hourly P75 lag rule on MA200 and EMA400 through Engine+PaperBroker M1. Isolated-optimum gate: EMA300 N/S and net must both strictly beat both neighbors.
+- MA200: 762 / $147,752 / −$30,382 / N/S 4.86, refresh $46,586. EMA400: 716 / $172,348 / −$21,392 / N/S 8.06, refresh $61,380. Both 0 causality violations. EMA300 is not isolated. Strongest Engine-verified M1 gold entry: EMA400 lag. EMA400 lag supersedes banked hourly P75 both cap1 on the 1-minute tape.
+- Hub `live/state/mtf_entry_research/ema300_lag_sensitivity/`. Ledger `brl_ba162e6da467`. DSR `TRL-XAUUSD-EMA300-LAG-SENS-20261222`. No demo change.
+
+## 2026-12-22 — XAUUSD EMA300 lag Engine M1 replay
+
+- Replayed the frozen EMA300 lag rule through Engine+PaperBroker on the gold M1 tape. Hourly P75 arm, first completed M1 close through EMA300, market entry, same R0 stop and 1R target, cap1.
+- Engine book: 731 trades, $155,310, stress −$22,877, N/S 6.79, 2024+ refresh $50,504, 0 causality violations. Beats M1 EMA20/50 pullback $110,816 / N/S 2.74. Does not beat banked hourly P75 both cap1 $174,311 / N/S 7.59.
+- At completion this was the best Engine M1 book so far: EMA300 lag. Later EMA400 lag superseded that ranking and the banked hourly P75 both cap1. Original E0 M1 is 780 / $110,233 / N/S 3.35. Hub `live/state/mtf_entry_research/ema300_lag_engine/`. Ledger `brl_e09b493fdf1f`. DSR `TRL-XAUUSD-EMA300-LAG-ENGINE-20261222`. No demo change.
+
+## 2026-12-22 — XAUUSD EMA300 lag full-book diagnostic
+
+- Replayed the frozen EMA300 lag market-entry rule on the full XAUUSD hourly P75 ema_pullback book. Same original R0 stop and 1R target. Market fill on the next M1 open after the first completed close through EMA300.
+- Original book 845 / $110,816. Lag fills 724 / $167,640, delta +$56,824 (51.3%). Cap1 matched the independent book. Close DD -$28,761 → -$19,276. 2024+ refresh $36,059 → $51,411, with 2024 itself -$1,513.
+- Pandas diagnostic only. Hub `live/state/mtf_entry_research/ema300_lag_full/`. Ledger `brl_53d640546669`. DSR `TRL-XAUUSD-EMA300-LAG-FULL-20261222`. No demo change.
+
+## 2026-12-22 — OANDA daemons restored after host reboot
+
+- Host reboot at 11:41 ET left all five OANDA practice daemons down. They were restarted at 12:16 ET after broker-flat preflight: NAS100 clean-break 463390→37833, USDJPY Asia 464602→37907, USDJPY Monday OR 464056→38003, NAS100 normal-width 466641→38104, US30 fib70 1161623→38174. Streams HTTP 200, singleton audit clean.
+- `live/mtf_entry/patterns.py` now imports `hp_catalog` relatively so `potions.live.cli` loads under the standard PYTHONPATH.
+
+
+## 2026-12-21 — HP catalog indicators, patterns, and entry methods
+
+- Banked the emailed indicator CSV and pattern/entry PDF, then added a causal catalog library for the high-probability mill. Completed-bar indicators, confirmed swings, ICT/structure proxies, candles, and entry-method flags can be joined retrospectively to replayed campaigns.
+- Expanded FX, futures, and hourly-P75 HA mill lists by 82 catalog/entry buckets. Default mill clock is 1h. Tick/OI, pair-only, and discretionary chart labels stay inventory-only.
+- Smoke inspect on XAUUSD hourly P75 both cap1: 874 campaigns, 0 causality violations, 82/82 mill columns present. Hub `live/state/hp_catalog/`. Inspect hub `live/state/hp_catalog/inspect_xauusd_hourly_p75/`. Ledger `brl_dc1057354f17`. Diagnostic only. No demo change.
+
+## 2026-12-21 — Non-PO futures P75 + Monday OR deep-check and HP
+
+- Deep-checked MES/ES/MYM daily P75 and MNQ Monday OR M3_S3_R2 opt, then reconstructed the Non-PO pair and List D rank-4 trio on frozen DD50 tapes. Pair cohort N/S 9.08 and trio cohort N/S 10.03 match the exhaustive published figures. Integer-floor pair N/S 9.08; native 1-copy pair N/S 7.82.
+- Pair daily PnL correlation 0.005. Trio ES/MYM daily P75 correlation 0.43. MYM P75 contributes 8% of trio scaled net and has 2021/2022/2024 red years.
+- HP mill is diagnostic. Monday Wednesday / week-2 / mid-RSI / prior-month-aligned sit-outs clear circular-shift and 2023+ holdout on the closed campaign path; Wednesday skip drops 346 of 552 campaigns. Daily P75 samples are too small. No filter or size-up promoted. Hub `live/state/non_po_futures_p75_monday_deep_hp/`. Ledger `brl_c2aa48abfb5f`. DSR `TRL-NONPO-FUT-P75-MONDAY-DEEP-HP-20261221191911`. No demo change.
+
+## 2026-12-21 — Hourly P75 retest-limit futures HA mill
+
+- Ran the high-probability mill on the sweep-best row per instrument and the both-sides unlimited raw books: NQ, MNQ, ES, MES, YM, MYM. Campaign nets match the ranking tapes after $1.50/unit. Range join match 100%. Features are entry-asof from the Engine hourly cache plus 5m/1d bars rebuilt from the same 1-minute sources.
+- Cross-book repeats include `obv_opposed`, wide ranges, prior-day aligned, Wednesday, and November. Several size-up rows clear circular-shift/placebo nulls and the 2024+ Δnet bar; that bar is weak for size-ups. Filters that lift closed N/S often cut net. MNQ has no holdout+null pass. YM/MYM 2024+ remains negative on the unfiltered books.
+- Stance: retain baseline. Research only. Daily P75 futures remain the reference. Hub: `live/state/hourly_p75_retest_limit_futures_ha_conditions/`. Ledger `brl_6767d5a2b05f`. DSR `TRL-HOURLY-P75-FUTURES-HA-20261221174523`. No demo change.
+
+## 2026-12-21 — CFD/FX half-size Cap1 pair shared-account study
+
+- Corrected the prior standalone pass: each verified CFD/FX/metals book with tape N/S > 2.5 is paired with gold hourly P75 best, XAUUSD both cap1, at half research size on one account sized to peak historical pair IM.
+- Joint N/S and stress DD now use the aligned native bar path. Daily last-close vs daily min-stress stays on the margin walk only; that pairing had overstated Cap1 drawdown.
+- 24 pairs, all margin-sized and survival-sized `MARGIN_OK`. Best pair Cap1 + USDJPY Monday OR $234,138 / −$18,361 / N/S 12.75. Named trio bar-path restatement $64,481 / −$17,078 / N/S 3.78, peak IM $35,950, `MARGIN_OK`.
+- Research only. No demo or production change. Hub: `live/state/cfd_fx_half_size_shared_account_margin/`. Ledgers `brl_a21e8ee467d7` / `brl_193266b4011e` / `brl_ee722a4d3b8c`. Pair DSR `TRL-CFD-FX-HALFSIZE-CAP1-PAIRS-20261221173009`.
+
+## 2026-12-21 — Hourly P75 retest-limit futures base
+
+- Ran the unfiltered hourly P75 retest-limit book (`daily_p75_retest_limit` on completed 1h bars) through Engine+PaperBroker on NQ, MNQ, ES, MES, YM, MYM. Book `S_0_1_0`, sides long/both/short, caps unlim+1–5, 108 rows, 0 causality violations.
+- MNQ `mnq_1m_latest.csv` still lists overlapping outrights and calendar spreads. Hourly resample now drops spreads and keeps the prior Globex session volume leader. Mixed-contract MNQ books are invalid and superseded.
+- Best published rows: MYM both cap2 471 / $6,959 / −$2,678 / N/S 2.60, refresh −$312; YM both cap2 1090 / $47,752 / −$34,771 / N/S 1.37, refresh −$2,842. Mini/MES/MNQ best N/S stays below 1. Research only; daily P75 futures remain the reference. Hub: `live/state/hourly_p75_retest_limit_futures/`. Ledger `brl_09e19a9f5fb9`. DSR `TRL-HOURLY-P75-RETEST-FUTURES-20261221164233`. No demo change.
+
+## 2026-12-21 — CFD/FX half-size shared-account margin study
+
+- Overlayed frozen Engine+PaperBroker tapes at half research size. Named joint account: XAUUSD hourly P75 both cap1, XAUUSD half-size-narrow conservative, and NAS100 v2b `S_0_0_1`. Account capital equals peak historical half-size initial margin. Joint equity is rebased to 0 at the common-window start.
+- Independent-lot named trio: $64,493 / −$15,376 / N/S 4.19, peak IM $35,950, min free $21,175, MARGIN_OK. XAU-netted peak IM $18,272. Cap1+NAS100 N/S 3.90; half-size-narrow+NAS100 N/S 5.29.
+- Same standalone protocol on 25 verified CFD/FX/metals books with tape N/S > 2.5: MARGIN_OK 18, MARGIN_TIGHT 4, CLOSEOUT 3. Survival-sized accounts are MARGIN_OK except GBPUSD daily P75 MARGIN_TIGHT.
+- Research only. No demo or production change. Hub: `live/state/cfd_fx_half_size_shared_account_margin/`. Ledgers `brl_4ea0a1fabd22` / `brl_067a50444737`. DSR `TRL-CFD-FX-HALFSIZE-SHARED-MARGIN-20261221161651`.
+
+## 2026-12-21 — XAUUSD hourly P75 campaign-sequence study
+
+- Replayed frozen XAUUSD hourly P75 both `S_0_1_0` full 1R Engine+PaperBroker books: cap1, cap2, cap3, cap3 skip2 (virtual seq2), and cap3 third-only (virtual seq1/seq2). Known-answer both cap1 held at 874 / $174,311 / −$22,958 / N/S 7.59. Shadow first/third signals match the cap3 tape.
+- Seq2 full-sample expectancy is −$30 / −0.010R (n=448, PF 0.96). Range-clustered bootstrap mean USD 90% interval is −$165 to +$95. Legacy avg −$43; 2024+ dollar avg +$120 with avg R −0.048. 2024+ remains selection-conditioned.
+- Skip2 Engine is $206,775 / −$22,310 / N/S 9.27. Unmatched random 448-drop: skip2 beats 97.25% of draws. Range-matched drop-one mean $212,543 sits above skip2. Constant-R seq2 avg remains −$12. Costs and financing keep seq2 negative.
+- Stance: WEAK / NOT FULLY STRUCTURAL. Retain cap1. Skip2 is an unpromoted research candidate. No demo change. Hub: `live/state/xauusd_hourly_p75_campaign_sequence_study/`. Ledgers `brl_d2a8609cd890` / `brl_5450b7e10524`. DSR `TRL-XAUUSD-HOURLY-P75-CAMPSEQ-20261221151722`.
+
+## 2026-12-21 — XAUUSD hourly P75 four open questions
+
+- Answered constant-R sizing, partial-exit runners, unfiltered cap1 vs cap3, and width-quartile reference population on the banked XAUUSD hourly P75 both cap1 Engine tape. Known-answer held at 874 / $174,311 / −$22,958 / N/S 7.59.
+- Constant-R at median planned risk $1,269: fractional $124,638 / −$24,559 / N/S 5.08; 2024+ net $7,631 vs native $51,616. Partial runners and cap3 remain inferior replacements. Taken vs eligible completed-range width labels agree 98.6%.
+- Stance: retain baseline both cap1 1.0R. No demo change. Hub: `live/state/xauusd_hourly_p75_open_questions/`. Ledger `brl_0a8ca587c763`. DSR `TRL-XAUUSD-HOURLY-P75-OPENQ-20261221150902`.
+
+## 2026-12-21 — XAUUSD hourly P75 conservative sizing and mechanics study
+
+- Replayed unfiltered caps/sides, equal-risk exit structures, and causal width/ATR policies on XAUUSD hourly P75. Known-answer both cap1 held at 874 / $174,311 / −$22,958 / N/S 7.59.
+- Reconciled stress: $22,958 chronological hourly Engine path; $44,281 reproduced as day-sort of hourly rows; minute stop-clipped rebuild −$38,719.
+- Cap1 remains the best unfiltered both-direction N/S. Second campaigns inside a range average −$30. Full 1.0R remains the best equal-risk exit. Width conservative throttle N/S 10.70 is post-selection.
+- Stance: retain baseline both cap1 1.0R. No demo change. Hub: `live/state/xauusd_hourly_p75_conservative_sizing_deep_check/`.
+
+## 2026-12-21 — XAUUSD hourly P75 skip-cwatr1 Engine replay and deep-check
+
+- Added an optional causal width/ATR gate on `daily_p75_retest_limit`. Empty policy leaves the unfiltered book unchanged. Known-answer both cap1 reproduced 874 / $174,311 / −$22,958 / N/S 7.59.
+- Live skip-`cwatr1` (entire range, 40-campaign warmup, history = prior taken campaigns): 629 campaigns, $175,935 / −$19,206 / N/S 9.16. First-entry-only skip matched on cap1. Causality violations 0.
+- Mill closed-path skip 741 / $209,586 does not survive Engine recomputation. Deep-check after $7/side: $167,129, WR 57.7%, PF 1.44, 222 full SL. Pre-2024 native net falls versus baseline.
+- Stance: retain baseline. No demo change. Hub: `live/state/xauusd_hourly_p75_skip_cwatr1/`. Ledgers `brl_7e2e1eb4a701` / `brl_dd2bb036f4e9`. DSR `TRL-XAUUSD-HOURLY-P75-SKIP-CWATR1-20261221141604`.
+
+## 2026-12-21 — XAUUSD hourly P75 both cap1 HA conditions mill
+
+- Ran the HA mill on `xauusd_all_year_S_0_1_0_both_cap1`: calendar/HTF/5m/ATR/range-half plus causal P75 range width and overlapping-range initial breakouts. Campaign tape matched the ranking known-answer: 874 trades, $174,311 native / $162,075 after $7/side. Range join vs submitted limits: 100%.
+- Width affects outcome mainly through the narrow tail. Causal width/ATR quartile `cwatr1` is n=133, WR 46.6%, net −$35,275. Skipping it lifts closed-path net/N/S on full, pre-2024, and frozen 2024+ holdout (holdout N/S 2.79 → 7.55). Spearman width/ATR vs R is only 0.054.
+- Overlapping-range traded campaigns hit TP before SL more often in-sample (59.6% vs 52.4%). Frozen 2024+ holdout does not replicate (52.0% vs 53.1%). Overlap filter cuts net.
+- Stance: retain baseline. Skip-`cwatr1` is a research candidate for a frozen Engine replay only. No demo change. Hub: `live/state/xauusd_hourly_p75_ha_conditions/`. Ledger `brl_6dc5dd03f00c`. DSR `TRL-XAUUSD-HOURLY-P75-HA-202612210836`.
+
+## 2026-12-21 — XAUUSD hourly P75 halfway SL cap and sizing deep-check
+
+- Replayed XAUUSD hourly P75 `S_0_1_0` with SL at the range midpoint (`stop_r = 0.5`) across both/long/short, caps unlimited and 1–5, and sizes 1 and 2. Known-answer both cap1 1.0R reproduced 874 trades, $174,311 / −$22,958 / N/S 7.59.
+- Halfway SL cut both cap1 to $71,338 / −$43,822 / N/S 1.63. Every both-side cap lost N/S versus the matched 1.0R book. `qty=2` doubled dollars and left N/S unchanged. Deep-check campaign net after $7/side fees is $59,102, WR 36.5%, 540 full SL; 170 banked winners became halfway losers.
+- Stance: reject the halfway stop. Keep banked both cap1 far-edge SL. No demo change. Hub: `live/state/xauusd_hourly_p75_sl_halfway_cap_sizing/`. Ledgers `brl_282d571a6a27`, `brl_e4e4263816a4`, `brl_5c51b1b9c4aa`.
+
+## 2026-12-21 — Hourly P75 H1–H8 baskets and XAUUSD hourly P75 deep-check
+
+- Added H1–H8 to the certified CFD/FX/metals basket hub using frozen tapes and the same $50k / 1.5× native MTM DD sleeve sizing as A1–A8. Hourly P75 sleeves are the sweep-best Engine+PaperBroker books: XAUUSD both cap1 and SPX500 long cap2.
+- Combined: H1 N/S 6.41; H2 7.63; H3 9.62; H4 9.01; H5 10.89; **H6 $448,184 / −$31,413 / N/S 14.27**; H7 11.61; **H8 $427,714 / −$29,409 / N/S 14.54**. Research only; A1–A8 published rows unchanged; no demo resize.
+- Deep-checked XAUUSD hourly P75 both cap1: Engine MTM $174,311 / −$22,958 / N/S 7.59; campaign net $162,075 after $7/side fees, WR 56.0%, PF 1.29, 331 full SL. Emailed 50 random trade-month hourly charts with P75 `[low, high]` shaded until the next hourly P75.
+- Basket loader now keeps equity tapes in timestamp order before collapsing to daily bars. A1 restated on that loader is $550,343 / −$40,969 / N/S 13.43 vs published $550,394 / −$40,900 / 13.46.
+- Hubs: `live/state/certified_cfd_fx_basket_study/` and `live/state/hourly_p75_retest_limit_fx_cfd_metals/deep_check/xauusd_all_year_S_0_1_0_both_cap1/`. Ledgers `brl_52ab0405c1d0`, `brl_24eec0a3a644`, `brl_08625d1a7924`.
+
+## 2026-12-21 — Frozen shortlist basket realism and causality review
+
+- Audited all 28 unique constituent tapes and all 40 frozen shortlist rows without rerunning or changing a strategy. Source hashes match; 9 sleeves pass full timestamp checks, 12 pass order timing without feature snapshots, 5 need scheduled-close pre-submit/next-pass proof, and 2 clean-break tapes use unavailable same-completed-close reactive exits.
+- A narrow next-open sensitivity changes clean-break native net by +$178.50 MNQ and +$51.10 NAS100, so the timing defect does not appear to create favorable net P/L; full stress/order-state replay remains required.
+- No shortlist basket is forward-result equivalent: DD50 is retrospective, joint broker rows are additive/unverified, futures performance is fractionally scaled, holdout is selection-conditioned, and shared-account margin/netting/restart are absent. Hub `live/state/frozen_portfolio_research_shortlists/codex_realism_causality_review_20261220/`; ledger `brl_a13e156efe00`. No daemon, account, or sizing change.
+
+## 2026-12-21 — GBPUSD hourly P75 random monthly 1h chart pack
+
+- Wrote 30 randomly selected calendar-month charts of GBPUSD hourly candles (seed `20261220`, 274 eligible complete months). Each hourly P75 candle `[low, high]` is shaded until the next hourly P75, using the same causal expanding SuperTrend ATR(14)×3 construction as the daily P75 year charts. Sample contains 115 hourly P75 triggers. Visual only; research only.
+- Hub: `live/state/hourly_p75_gbpusd_month_charts/`. Ledger `brl_1a6139c59e41`. Emailed in 4 PNG batches.
+
+## 2026-12-21 — GBPUSD daily P75 retest-limit 0.5R stop
+
+- Replayed the long-only best variant `apr_dec S_0_1_0` cap3 with SL at 0.5 original R. TP stayed 1.0R and size stayed 1 unit. Engine+PaperBroker: 72 trades, $43,672 / −$9,212 / N/S 4.74, WR 50.0%, refresh +$7,000. Known-answer 1.0R book reproduced 65 / $48,189 / −$11,028 / N/S 4.37. Unlimited 0.5R book: 92 trades, $28,250 / −$21,064 / N/S 1.34. 0 causality violations. Research only; not promoted.
+- Hub: `live/state/gbpusd_daily_p75_retest_limit/STOP_05R.md`. Ledger `brl_df8a4c65493a`. DSR `TRL-GBPUSD-P75-RETEST-SL05-20261221014900`.
+
+## 2026-12-21 — GBPUSD daily P75 retest-limit deep-check and side study
+
+- Deep-checked long-only `gbpusd_apr_dec_S_0_1_0_cap3`: Engine MTM 65 trades, $48,189 / −$11,028 / N/S 4.37. Campaign deep-check net $47,279 after $7/side fees, WR 64.6%, PF 1.89, 23 full SL. Win/loss daily charts (65) and 24 yearly P75 panels emailed.
+- Extended `daily_p75_retest_limit` with `sides=short|both`. Long-only known answer reproduced. Short-only cap3: 78 trades, $12,835 / −$26,387 / N/S 0.49. Long-short cap3: 114 trades, $52,491 / −$21,149 / N/S 2.48. Shorts do not beat long-only N/S. Research only.
+- Hub: `live/state/gbpusd_daily_p75_retest_limit/`. Side-study ledger `brl_23081f95770f`. DSR `TRL-GBPUSD-P75-RETEST-SIDES-20261221010615`.
+
+## 2026-12-21 — GBPUSD daily P75 retest-limit variant
+
+- Added `daily_p75_retest_limit`: wait for a daily close beyond the causal P75 range, rest a limit at the broken edge, SL at the opposite end. New P75 ranges cancel working orders and flatten on the next bar. Runner SL moves to BE when TP1 fills.
+- Engine+PaperBroker GBPUSD sweep: books `S_0_1_0` / `S_1_0_0` / `S_0_0_1` / `S_0_1_1` / `S_1_0_1`, windows `all_year` and `apr_dec`, per-range caps unlimited and 1–5. 0 causality violations.
+- Unlimited all-year 1R book `S_0_1_0`: 94 trades, $24,946 / −$22,155 / N/S 1.13. Best row: `apr_dec S_0_1_0` cap 3, 65 trades, $48,189 / −$11,028 / N/S 4.37; refresh from 2024-01-01 still +$7,344. Runner-only books stay weak. A per-range cap helps; cap 3 is the standout on the 1R books. Research only; banked close-entry `gbpusd_apr_dec_S_0_1_0` remains the FX daily P75 lead.
+- Hub: `live/state/gbpusd_daily_p75_retest_limit/`. Sweep ledger `brl_48ee178ebe4e`. Emailed.
+
+## 2026-12-20 — GBPUSD daily P75 apr_dec S_0_1_0 yearly chart pack
+
+- Wrote 24 calendar-year daily candle charts for `gbpusd_apr_dec_S_0_1_0`. Each P75 candle `[low, high]` is shaded until the next P75 candle; Engine tape trades are marked.
+- Causal expanding P75 replay matched all 38 stored entries. Campaign net remains $40,775. Charting dropped one corrupt zero OHLC row (`2026-03-14`) so SuperTrend and the 2026 panel stay readable.
+- Hub: `live/state/daily_p75_range_v2b_fx_cfd_metals/year_charts/gbpusd_apr_dec_S_0_1_0/`. Ledger `brl_09b901b67698`. Emailed in 3 PNG batches. Research only.
+
+## 2026-12-20 — Frozen portfolio research shortlists banked; FX daily P75 deep-check
+
+- Archived discovery shortlists A–D, previously studied benchmark anchors, unique-book manifest, source hashes, and pending-research list under `live/state/frozen_portfolio_research_shortlists/`. Human-readable copy: `codex.toreview.md`.
+- Verified all 40 quoted shortlist rows against original source CSVs. Quoted display values preserved; full-precision source values stored beside them. Unique shortlist baskets after A/B overlap: 36. Source hash failures: 0.
+- Pending research items were recorded only. Original rankings remain immutable. No strategy study, demo, daemon, or production sizing change.
+- Deep-checked all 36 independently profitable FX daily P75 configs (EURUSD 12, GBPUSD 4, USDJPY 20) and wrote win/loss chart packs. AUDJPY and 6J have no profitable daily P75 config. Board: `live/state/daily_p75_range_v2b_fx_cfd_metals/deep_check/FX_PROFITABLE_DEEP_CHECK.md`. Research only.
+
+## 2026-12-20 — Exhaustive frozen-book basket discovery A9–AP / F9–FP
+
+- Enumerated every unordered pair and triple of mechanically certified frozen Engine+PaperBroker books. CFD/FX/metals diagnostic N=32 (496 pairs, 4960 triples). Futures diagnostic N=46 (1035 pairs, 15180 triples).
+- Primary DD50 retrospective sizing: $50k/sleeve, native MTM stress normalized to $25k. Additive tape combination only; shared-account joint replay unverified.
+- A common window 2016-12-12 → 2025-07-14. Median pair/triple N/S 5.07 / 6.22. Holdout median N/S 2.30 / 2.88.
+- F all-eligible common window 2021-03-04 → 2023-08-16. Coverage cohort 2021-03-04 → 2026-03-03. Median pair/triple N/S 3.94 / 5.51. Integer-copy feasible at $100k: 53.9%.
+- Hubs `live/state/certified_cfd_fx_metals_exhaustive_baskets/` and `live/state/certified_futures_exhaustive_baskets/`. Ledgers `brl_5f1f08c3c407` / `brl_a970f40fe550`. Research only; no demo change.
+
+## 2026-12-20 — SPX500 daily P75 S_1_1_1 standalone DD50
+
+- Resized the frozen Engine+PaperBroker `spx500_all_year_S_1_1_1` daily MTM tape so **$100,000 capital = 2.0 × native MTM DD**. Scale **37.2967**. Window **2015-01-01 → 2026-12-08**.
+- DD50 path: **$310,176 / −$50,000 / N/S 6.20 / Sharpe 0.81 / 12.6% CAGR / 25.9% peak-relative MTM DD**, terminal **$410,176**. Native MTM remains **$8,316.45 / −$1,340.60 / N/S 6.20**. MTM years 9/12 positive; weakest 2022 −13.6%.
+- Hub `live/state/daily_p75_range_v2b_fx_cfd_metals/dd50/spx500_all_year_S_1_1_1/`. Ledger `brl_42e44c026035`. Research only; no demo change.
+
+## 2026-12-20 — SPX500 daily P75 deep-check, A8-5 verification, combined deep-check, and DD50
+
+- Ran the instrument deep-check on Engine+PaperBroker `spx500_all_year_S_1_1_1`. Campaign net **$8,226.45** after $1.50/unit fees, 10 trades, 8/8 winning years after 2018 except the two losing campaigns, full SL 1 (10%). Native MTM audit remains **$8,316.45 / −$1,340.60 / N/S 6.20**. Hub `live/state/daily_p75_range_v2b_fx_cfd_metals/deep_check/spx500_all_year_S_1_1_1/`. Ledger `brl_3ffeb996eb69`.
+- Verified A8-5 sources: NAS100 Monday OR is Engine+PaperBroker `monday_or_breakout` paper fills plus 1m MTM audit; SPX500 daily P75 is Engine+PaperBroker `daily_p75_range_v2b` paper fills plus daily-bar MTM audit. Combined close and stress equal the sum of both scaled sleeves. Verdict **PASS**. Hub `live/state/certified_cfd_fx_basket_study/a8_5_deep_check/`.
+- Combined A8-5 deep-check on the published 1.5× DD sizing: **$366,017 / −$25,728 / N/S 14.23 / Sharpe 1.20 / 19.0% CAGR / 15.3% MTM DD** on a $100,000 start, 2016-11-24 → 2025-09-29. All 10 calendar years positive. Ledger `brl_81f94a530382`.
+- A8-5 DD50 (capital = 2 × native MTM DD) is the same path at 0.75× size: **$274,513 / −$19,296 / N/S 14.23 / Sharpe 1.20 / 16.1% CAGR / 12.2% MTM DD**. Ledger `brl_ba9bc195efaf`. Research only; no demo change.
+
+## 2026-12-20 — Certified FX/CFD/metals/equities basket study
+
+- Added default-off `use_or_width_normal_filter` to `v2b_clean_break` and ran the NAS100 trail06 1m-fill broker validation with that gate. Full path: 366 trades, **$6,157.40 / −$868.80 / N/S 7.09**, 0 causality violations, versus unfiltered **N/S 6.18**. Live clean-break demo config unchanged.
+- Replayed US30 and SPX500 NY ungated v2b `S_1_1_1` for basket A4. US30 needed a last-close pad for missing 15:55–16:00 minutes on `fx/us30_1m.csv`. US30 **$1,931 / −$34,755 / N/S 0.06**; SPX500 **−$19,731 / −$19,895 / N/S −0.99**.
+- Combined frozen certified tapes in `live/state/certified_cfd_fx_basket_study/`. A1 N/S **13.46**. A8 was rerun as the A7 top-5 pairs, each a 2-sleeve basket: A8-1 N/S 7.42, A8-2 N/S 5.89, A8-3 N/S 7.44, A8-4 N/S 7.83, A8-5 N/S **14.23**. Research only; no demo resize. Ledger `brl_593a9c023434`.
+
+## 2026-12-20 — Combined futures + CFD DD50 + S3 Retain 0 deep-check
+
+- Added `live.futures_cfd_s3_dd50_combined_deep_check` and hub `live/state/futures_cfd_equities_adaptive_regime_study/combined_dd50_s3_deep_check/`. Frozen primary-futures A50, CFD A50, and S3 Retain 0 only.
+- Equal start is $50,000 per sleeve: futures A50 buffered min start $49,560 rounded to the nearest thousand. Total start $150,000. Independent pools, no cross-sleeve rebalance.
+- Shared window 2021-03-04 → 2025-07-15: combined **$1,298,261 / 64.0% / 17.4% / Sharpe 1.87 / Calmar 3.67**. Trails equal-capital S3 Retain 0 wealth ($1,668,825) and leads on DD/Sharpe/Calmar. Beats rebalanced S3 on every reported metric.
+- Unshared window 2016-01-04 → 2026-11-27: combined **$8,007,839 / 44.1% / 55.8%**. S3 Retain 0 still has the most terminal wealth. The 55.8% DD is the still-open 2026 S3-driven drawdown. Ledger `brl_2c8d5090dcd7` / `brl_8d72cea4348f`. Research only; no demo or production change.
+
+## 2026-12-19 — MNQ-weekly margin-constrained fixed-sizing sweep
+
+- Added `live.futures_mnq_weekly_fixed_sizing_sweep` and hub `live/state/futures_cfd_equities_adaptive_regime_study/mnq_weekly_fixed_sizing_sweep/`. Frozen MNQ-weekly tapes only; no strategy parameter change.
+- Confirmed the quoted 2×–5× table is an exact arithmetic scaling of the 1-book **$196,140 / -$17,087** path. Recalculated MTM DD is 10.7% / 15.7% / 20.4% / 24.9%, not 6.2%.
+- $100k CME-proxy IM permits at most 2 unbuffered books and 1 book under the 25% adaptive buffer. Tradovate permits 1 book. Executable 2-book fixed ends at **$492,280 / 44.1% / 10.7% / Calmar 4.12** versus adaptive A50 **$696,872 / 56.0% / 26.2% / 2.14**. Arithmetic 3× nearly matches A50 wealth but is not affordable at inception.
+- A50 2025Q1 26.2% DD follows the 4→8 book resize. Ledger `brl_72b177178ed4`. Research only; no demo or production change.
+
+## 2026-12-19 — Portfolio-level conclusion and Futures+CFD DD50 deep-check
+
+- Rebased the multi-asset study conclusion on annually rebalanced S3. S3 Retain 0 and rebalanced S3 remain the passive wealth books. Futures and CFD baskets are the active wealth books and historically improve risk-adjusted exposure versus the concentrated Retain 0 comparison that previously dominated the write-up.
+- Recorded the Calmar ranking on the frozen 2021-03-04 → 2025-07-15 $100k window: mix **2.84**, MNQ-weekly futures DD50 **2.14**, S3 Retain 0 **1.89**, primary futures DD50 **1.76**, rebalanced S3 **1.59**, CFD DD50 **1.40**, SPMO **0.96**, QQQ **0.44**. The mix finishes at **$741,985** versus rebalanced S3 at **$557,897**, with a 20.5% versus 30.4% max drawdown.
+- Kept the mix provisional: CFD accounting discrepancies, missing historical margin schedules, and selection conditioning remain. Comparative configuration search is closed; frozen demos should accumulate forward evidence.
+- Added `live.futures_cfd_mix_dd50_deep_check` for the yearly, sleeve, drawdown, and robustness board of the $50k+$50k mix. Research only; no demo or production change.
+
+## 2026-12-19 — Final $100k date-aligned portfolio comparison
+
+- Added `live.futures_cfd_equities_final_100k_comparison` and hub `live/state/futures_cfd_equities_adaptive_regime_study/final_100k_comparison/`. Every book starts at $100,000 on 2021-03-04 and ends 2025-07-15. No strategy parameters were changed.
+- Wrote the date-aligned contribution-neutral unit-NAV ledger for `REF_S3_rotation` (`REF_60_SPMO_40_Top1_rotation`). Annual January restores remain near 60/40 on the first 2022–2025 sessions.
+- Reported terminal equity, CAGR, max MTM drawdown, Sharpe, Calmar, and time underwater for S3 Retain 0, REF 60/40, SPMO, QQQ, MNQ-weekly and primary futures adaptive DD50, CFD adaptive DD50, and a $50k+$50k futures/CFD mix. Ledger `brl_aeb7c2a11dbd`. Research only.
+
+## 2026-12-18 — Multi-asset allocation extension and margin reconstruction
+
+- Added `live.futures_cfd_equities_allocation_extension` and the reproducible `live/state/futures_cfd_equities_adaptive_regime_study/allocation_extension/` hub for $100k standalone, $200k equal-weight, and $140k reduced-allocation comparisons. Frozen strategy books and demos were not changed.
+- Replaced MES/MYM campaign-loss proxies with canonical synchronized intrabar audit curves, preserved open state across annual boundaries, and added native causal MNQ/MES/MYM/NAS100/US30 volatility attribution. Forty-six annual reallocations defer until the full basket is flat.
+- Withdrew the prior 22-book liquidation interpretation: legacy full-maximum-basket maintenance fails A50/A75 2/2, while synchronized actual-open margin fails 0/2. At 22 books on 2025-01-02, actual-open state is 220 MNQ / 44 MES / 0 MYM, $567,600 IM, $515,776 MM, and $733,860 stress equity. A fixed prospective 25% free-equity buffer permits 17 books.
+- $100k fixed primary futures earns $156,800 / -$16,048 / N/S 9.77; buffered A50/A75 end at $650,587 with 30.5% stress DD and no liquidation. All $200k leveraged mixes trail all-S3 terminal wealth, though the best leveraged mix improves Sharpe by 0.49 and stress DD by 18.4 percentage points. Research only; PIT margin and two US30 CFD accounting claims remain provisional.
+
+## 2026-12-18 — Three-sleeve basket resized to 75% max stress DD
+
+- Uniform ×2.847 scale of the prior $50k-each NAS100 v2b + US30 monthly OCO + US30 Monday fib70 basket so combined max MTM stress DD = **75% of $150k**. Overlap: net **$1,017,685** / stress **−$112,500** / N/S **9.05** / CAGR **27.0%**. Still **8/10** positive years (2016, 2017 red). Hub: `live/state/three_sleeve_basket_dd75/`. Ledger `brl_872882733e7b`. Research only; demos not resized.
+
+## 2026-12-18 — Three $50k CFD books combined (research basket)
+
+- Combined the prior $50k / 1.5× MTM-DD sizes of NAS100 v2b normal-width, US30 monthly ORB OCO, and US30 Monday OR fib70 into one $150k basket. Overlap 2016-12-12 → 2025-07-15: **$357,495 / -$39,519 stress / N/S 9.05**, CAGR 15.2%, Sharpe 0.93. Positive years **8/10**; 2016 and 2017 stay red. No pairwise $50k combo clears every year. Research only; demos not resized. Hub: `live/state/three_sleeve_cap50k_basket/`. Driver: `live/three_sleeve_cap50k_basket.py`. Ledger `brl_d2d463a309c5`.
+
+## 2026-12-18 — Five-book adherence, agent multipart email, public coverage gate
+
+- Added `live/demo/monitoring_registry.py` as the private coverage contract for the five alive OANDA routing daemons. Headless adherence now includes NAS100 normal-width and US30 fib70, reports omitted active books, and the reconciler loads both daemons' current spawn payloads.
+- Upgraded both scheduled adherence runs to Cursor-authored plain text plus self-contained HTML multipart email, with the mechanical Markdown attached and deterministic HTML fallback.
+- Added a sanitized fifth public sleeve, `Index Tactical Trend`, sourced from the audited 744-campaign corrected ledger. Public export now fails if an active daemon lacks a generic tab mapping and scans for instrument, account, gate/width, plugin, sizing, and internal-path leaks.
+- Added `potions-adherence-monitor`, refreshed `potions-public-track-record` and replay skills, and regression tests for active coverage, public mapping, leak rejection, five-tab export, and audited US30 economics.
+
+## 2026-12-17 — Nasdaq Monday/Monthly native OR-width filter study
+
+- Applied the inherited trailing-60 middle-third native OR-width filter to Monday OR (`M3_S3_R2` optimized) and Monthly OCO winners on MNQ/NQ, then NAS100 CFD baselines, then SPX500 after Monthly research leads.
+- Monday OR rejects the filter on MNQ/NQ/NAS100/SPX500 (N/S falls; holdout fails).
+- Monthly ORB is a research lead on MNQ/NQ/NAS100 (NAS100 closed-path N/S `1.62 → 14.68`) but matched/shift BH gates do not jointly clear `q≤0.10`; SPX500 monthly does not transfer. No demo changes.
+- Hub: `live/state/nasdaq_monday_monthly_native_or_width/`; driver `live/nasdaq_monday_monthly_native_or_width.py`.
+
+## 2026-12-17 — Practice token rotate, normal-width UP, demo PID registry
+
+- Replaced practice `OANDA_TOKEN` (old token 403'd `-006`). Restarted clean-break / Asia / Monday OR onto new token; first-started NAS100 normal-width on `-006`.
+- Live pids: clean-break **463390** (prev 211459), Asia **464602** (prev 2104029), Monday OR **464056** (prev 2067559), normal-width **466641**.
+- Added `singleton.sync_pid_registry` + CLI `demo-sync-pids`; hooked into `demo-restart`, OANDA `--daemon` spawn, and stop. Writes `RUNNING_DAEMONS.json` and matching `*_META.json` / `RUN_META.json`. Skills + always-apply rule require the sync after every start/stop/restart.
+
+## 2026-12-17 — OANDA fill recovery, restart-stable Asia ladder, native width audit
+
+- **Monday OR audit repair:** OANDA account-change ingestion now pre-indexes sibling `ordersFilled` client ids before processing remote-id-only fill transactions, and a filled order always stores zero remaining quantity. If no recoverable transaction exists, `filled_order_without_local_fill` freezes new entries while preserving reduce-only exits. This repairs the observed November 25 failure class; the historical missing fill remains an explicit audit exception until recovered from broker transaction history rather than guessed locally.
+- **Asia model identity:** `oco_long_runner_only` now explicitly preserves the archived highest-N/S OCO behavior: Long OCO arms use `0/0/7`, while Shorts and single-arm Longs remain `3/1/3`. The Asia OANDA payload enables it, so a future restart no longer silently changes the model. Archived N/S `7.76` was selected in-sample; no daemon restart was performed by this change.
+- **Native width study:** A preregistered trailing-60 middle-third native-range filter was tested on NAS100 base V2B, prior-opposed, clean-break, USDJPY Asia range, and Monday OR. One-minute path N/S changes are NAS base `0.84 -> 5.73`, prior-opposed `0.12 -> 1.86`, and clean-break `6.26 -> 7.09`. Only NAS base passes matched/shift BH gates (`q=0.027/0.010`); it is a paper/research candidate on historical data through 2025-09-30. Prior-opposed and clean-break remain research leads. Asia (`9.02 -> 0.26` closed-path) and Monday (`15.38 -> 7.49`) reject the filter. No live configuration changed. Hub: `live/state/intraday_native_or_width_filter/`.
+- **NAS100 normal-width demo candidate:** Wired and later **started** on `-006` after the token rotate (see section above). Initial wiring note: 403 under the old token; no orders placed until STREAM 200.
+
 ## 2026-12-16 — Canonical fixed V2B cross-market replay and OR-width replication
 
 - **Implementation promoted:** `v2b_scaleout` now preserves both initial OCO directions' sizing, closes/advances state on a full-position TP1, applies explicit `reverse` versus `stop_after_tp1` policy, and defaults EOD callbacks to a causal market order filled on the next broker pass. Added two regression tests; the 14 canonical states have zero early entries, causality violations, or engine errors.
@@ -1450,3 +1776,63 @@ Not regenerated:
   plus the loader's one-hour availability shift. Withdrew the earlier fixed
   MYM `S_0_5_0` row and marked its two broker-ledger rows failed. Added a
   mapping regression test; focused suite `33 passed`.
+
+### 2026-12-17 - NAS100 normal-width base V2B sizing sweep
+
+- Added `live/nas100_v2b_normal_width_sizing_sweep.py` for a preregistered
+  26-cell `TP1 / TP2 / EOD runner` sweep on the frozen causal native-width
+  mask. Seven state-distinct support classes receive fresh Engine+PaperBroker
+  replays; quantity expansion within a class is exact and independently
+  verified with `S_2_1_1` (`$0.00` net and stress deltas).
+- Enforced complete sessions with a real 16:00 broker pass: 679 sessions pass
+  and 34 truncated/early-close sessions are quarantined rather than extended.
+  The 70/30 chronological cutoff is 2023-02-16; history ends 2025-09-29.
+- Current `S_1_1_1` baseline is `$17,683.75 / -$3,732.50`, N/S `4.74`, with
+  holdout N/S `2.77`. Pure runner `S_0_0_1` leads efficiency at N/S `6.00`;
+  pure TP2 `S_0_1_0` is N/S `5.82` and positive in 9/10 years.
+- At approximately baseline stress, `S_0_0_3` returns `$22,284.60` on
+  `-$3,712.80` stress and `S_0_3_0` returns `$21,444.15` on `-$3,683.70`.
+  These are paper research alternatives, not an automatic live sizing change;
+  the running normal-width daemon remains operationally separate.
+
+### 2026-12-18 - US30 Monday OR fib70 independent audit and improvement matrix
+
+- Added a preregistered 18-book research-only Engine+PaperBroker matrix with
+  exact RTH baseline parity, CFD 24h protective execution, integrated
+  fib0.618/0.700/0.786 and sweep gates, target/DD/BE/hold variants, frozen
+  chronological slices, friction stress, indicator diagnostics, paired/shift
+  nulls, BH correction, and restart parity.
+- Corrected the published interpretation: the old `7.33` is post-hoc closed
+  N/S, campaign fees were charged twice, and the chart loader reverses short
+  entry/exit interpretation for 441 charts. The authoritative RTH base is
+  `$29,297.66 / -$8,576.30`, N/S `3.42`.
+- Integrated 24h base is N/S `3.91`; fib70 is `4.07`; fib618 leads balanced
+  evidence at `4.27` with final `1.40`. DD25/45 has headline `5.08` but final
+  `0.87`. All integrated candidate nulls fail BH (`q=0.999`), so no strategy,
+  filter, sizing, or daemon change was promoted.
+
+### 2026-12-18 - US30 fib70 production parity, corrected charts, and practice daemon
+
+- Added production `monday_or_fib_continuation`: full-session completed M15
+  prior-week/WTD state, RTH-only Monday OR decisions, side-specific fib0.70
+  touch gate, and fail-closed missing history.
+- Exact production replay matches the audited integrated tape: 2,051/2,051
+  fills, 744 entries, zero causality violations. Added corrected random-50
+  charts with actual fill roles/positions and shaded Monday OR high/low/mid.
+- Rewired `demo-us30-monday-or-oanda` to the exact audited 2/1/1 + 4/2/2
+  configuration on account-002. Warm start seeds completed OANDA M15 features
+  without historical orders and sits out a partial launch week.
+- The old US30 yearly-ORB route was stopped and flat. Token/account/pricing,
+  broker-flat, and singleton checks passed before ownership transfer. This is
+  a user-directed practice experiment, not a promotion; integrated BH q=0.999.
+- First start failed closed before stream/order creation on OANDA's nine-digit
+  candle timestamp; the plugin now uses the shared nanosecond-safe parser. A
+  24-day seed also left hourly MA150 cold, so startup now fetches 45 days and
+  refuses stream operation unless MA150 is available. Final PID `1161623` has
+  a 3,005-bar seed, stream 200, flat reconcile, and clean singleton audit.
+## 2026-12-18 — Adaptive futures/CFD/equities portfolio research
+
+- Added `live.futures_cfd_equities_adaptive_regime_study` and the reproducible `live/state/futures_cfd_equities_adaptive_regime_study/` hub with source hashes, accounting reconciliation, common-window ledgers, causal annual sizing decisions, margin/capital feasibility, regime attribution, rolling starts, block bootstrap, mixed S3 comparisons, failure events, and nine charts.
+- Preserved frozen strategy books and production state. Daily UTC-midnight session labels remain on their source calendar date; true intraday tapes convert to New York before daily aggregation.
+- Primary fixed futures result is $154,090 / 5.7% peak-relative stress DD / N/S 9.44 over 2021-03-04 → 2025-07-15. A50/A75 both fail the constant CME maintenance-margin proxy on 2025-01-02 after scaling to 22 books. $10k cannot open the complete integer primary book; disclosed IM is $37,170 CME proxy and $59,120 Tradovate sensitivity.
+- Marked MES/MNQ-weekly/MYM survivability provisional because only realized campaign paths are available. CFD remains provisional because US30 monthly/Monday campaign-versus-daily discrepancies are $1,054 / $11,393 and historical point-in-time OANDA margins are unavailable. No Platform machinery or demo configuration changed.

@@ -5,8 +5,10 @@ Rules (NY clock, 15m bars)
 - Monday OR high/low; R = high − low.
 - Tue→Fri: long on close > Mon high, short on close < Mon low.
 - Enter ``entry_qty`` (default 3). Stop distance 1R; target ``reward_R`` × R.
-- DD cuts toward stop: drop ``dd30_qty`` @ 30%, flatten last ``dd50_qty`` @ 50%
-  (no runner past 50%).
+- DD cuts toward stop: drop ``dd30_qty`` @ 30%, flatten ``dd50_qty`` @ 50%.
+  Any remainder ``entry − dd30 − dd50`` rests on the true 1R stop (enables
+  v2b-like ``1/0/0`` and ``1/1/1`` books). When dd30+dd50 == entry, behavior
+  is unchanged (no hard-stop order).
 - Optional HTF filter: skip when last completed 1h bar has both MA50/150 and
   OBV vs OBV-SMA20 opposed to the trade.
 - Optional shifted primary: after flat@50%, arm opposite Mon extreme breakout
@@ -22,6 +24,8 @@ Rules (NY clock, 15m bars)
   USDJPY ``M2_S3_R2`` (2W→skip1), EURUSD/GBPUSD (1W→skip1).
 - Optional ``skip_entry_months``: list of calendar months (1–12, NY) with no new
   primary/shifted entries (XAUUSD core: July, September, December).
+- Optional ``skip_entry_weekdays``: list of NY weekdays (Mon=0 … Sun=6) with no
+  new primary/shifted entries (MNQ Monday OR optimize: Tuesday=1).
 """
 
 from __future__ import annotations
@@ -87,6 +91,21 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             "skip_after_win_n": 1,
             # Calendar months (1–12, America/New_York) with no new entries. XAUUSD: [7,9,12].
             "skip_entry_months": [],
+            # NY weekday blackout (Mon=0 … Sun=6); empty = off.
+            "skip_entry_weekdays": [],
+            # Point-in-time hourly RSI gates (last *completed* 1h bar from 15m).
+            # None / 0 = off. Used for causal filter confirmation (not post-hoc sit-out).
+            "entry_rsi_max": None,  # e.g. 30 → require RSI14 <= 30
+            "entry_rsi_min": None,  # e.g. 70 → require RSI14 >= 70
+            "entry_rsi_with_side": False,  # long RSI>=55; short RSI<=45
+            # Frozen research controls. Defaults preserve the incumbent book.
+            # skip/shift treatments use a causal shadow primary so campaign
+            # sequence advances only after its hypothetical DD50/target/expiry.
+            "research_wednesday_first_treatment": "original",  # original|skip|shift|half
+            "research_all_wednesday_treatment": "original",  # original|skip|shift
+            "research_half_entry_qty": 1,
+            "research_half_dd30_qty": 0,
+            "research_half_dd50_qty": 1,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -167,8 +186,8 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             trade["remaining"] = rem
             trade["cut_30"] = int(trade.get("cut_30") or 0) + int(fill.quantity)
             self._accumulate_week_pts(state, trade, fill)
-            # Shrink target to remaining
-            cancels.extend(self._cancel_roles(context, fill.trade_id, {"target"}))
+            # Shrink target (and hard-stop remainder if present) to remaining
+            cancels.extend(self._cancel_roles(context, fill.trade_id, {"target", "stop"}))
             if rem > 0:
                 orders.append(
                     self._limit_exit(
@@ -179,6 +198,19 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
                         "target",
                     )
                 )
+                stop_qty = int(trade.get("stop_qty") or 0)
+                if stop_qty > 0:
+                    sq = min(stop_qty, rem)
+                    trade["stop_qty"] = sq
+                    orders.append(
+                        self._stop_exit(
+                            fill.trade_id,
+                            trade["direction"],
+                            sq,
+                            float(trade["stop"]),
+                            "stop",
+                        )
+                    )
             self._commit_state(state)
             return StrategyActions(orders, cancels, [], [], [])
 
@@ -258,6 +290,11 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             self._commit_state(state)
             return StrategyActions.empty()
 
+        shadow_features = self._advance_shadow_primary(bar, state)
+        if shadow_features is not None:
+            self._commit_state(state)
+            return StrategyActions([], [], [], [], [], shadow_features)
+
         # Friday week-end flatten at NY 15:59 (left-labeled 15m: fires on 15:45 bar).
         # Not daily — Tue–Thu never hit this path.
         if _friday_week_end_due(dt):
@@ -281,8 +318,8 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
         close = float(bar.close)
         pending = state.get("pending_shift_side") or ""
 
-        # Calendar month blackout (NY): no new primary/shifted entries.
-        if self._month_entry_blocked(dt):
+        # Calendar month / weekday blackout (NY): no new primary/shifted entries.
+        if self._month_entry_blocked(dt) or self._weekday_entry_blocked(dt):
             if pending:
                 state["pending_shift_side"] = ""
             self._commit_state(state)
@@ -303,6 +340,8 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             if hit:
                 side = "short" if pending == "Short" else "long"
                 htf_block = self._htf_blocks(state, side)
+                rsi_block = self._rsi_blocks(state, side)
+                blocked = bool(htf_block or rsi_block)
                 features = self._decision_features(
                     bar,
                     state,
@@ -310,9 +349,15 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
                     side=side,
                     stage="shifted",
                     htf_blocked=htf_block,
-                    allowed=not htf_block,
+                    allowed=not blocked,
                 )
-                if htf_block:
+                if blocked:
+                    if rsi_block:
+                        features.extend(
+                            self._operational_gate_features(
+                                bar, state, pending, stage="shifted", reason="rsi_gate"
+                            )
+                        )
                     self._commit_state(state)
                     return StrategyActions([], [], [], [], [], features)
                 if self._consume_skip_signal(state):
@@ -370,6 +415,8 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
 
         side = "long" if direction == "Long" else "short"
         htf_block = self._htf_blocks(state, side)
+        rsi_block = self._rsi_blocks(state, side)
+        blocked = bool(htf_block or rsi_block)
         features = self._decision_features(
             bar,
             state,
@@ -377,9 +424,15 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             side=side,
             stage="primary",
             htf_blocked=htf_block,
-            allowed=not htf_block,
+            allowed=not blocked,
         )
-        if htf_block:
+        if blocked:
+            if rsi_block:
+                features.extend(
+                    self._operational_gate_features(
+                        bar, state, direction, stage="primary", reason="rsi_gate"
+                    )
+                )
             self._commit_state(state)
             return StrategyActions([], [], [], [], [], features)
         if self._consume_skip_signal(state):
@@ -391,8 +444,36 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             )
             return StrategyActions([], [], [], [], [], features)
 
+        treatment = self._research_campaign_treatment(dt, primary_count)
+        if treatment in {"skip", "shift"}:
+            state["shadow_primary"] = {
+                "status": "pending_fill",
+                "treatment": treatment,
+                "direction": direction,
+                "signal_ts": bar.ts,
+                "R": R,
+                "campaign_number": primary_count + 1,
+            }
+            state["primary_count"] = primary_count + 1
+            features.extend(
+                self._operational_gate_features(
+                    bar,
+                    state,
+                    direction,
+                    stage="primary",
+                    reason="research_shadow_%s" % treatment,
+                )
+            )
+            self._commit_state(state)
+            return StrategyActions([], [], [], [], [], features)
+
         trade_id = new_id("trade")
-        me, m30, m50 = self._main_sizing()
+        if treatment == "half":
+            me = int(self.config.get("research_half_entry_qty") or 1)
+            m30 = int(self.config.get("research_half_dd30_qty") or 0)
+            m50 = int(self.config.get("research_half_dd50_qty") or 0)
+        else:
+            me, m30, m50 = self._main_sizing()
         self._trade(trade_id, state).update(
             {
                 "status": "pending_entry",
@@ -401,6 +482,7 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
                 "parent": "",
                 "dd30_qty": m30,
                 "dd50_qty": m50,
+                "research_treatment": treatment,
             }
         )
         state["primary_count"] = primary_count + 1
@@ -458,8 +540,29 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             state["htf_ma_bull"] = bool(ma50 > ma150)
         if obv_ma is not None:
             state["htf_obv_bull"] = bool(obv > obv_ma)
+        state["htf_rsi14"] = _rsi_last(closes, 14)
         state["htf_last_event_ts"] = str(state.get("htf_hour_key") or available_at_ts)
         state["htf_last_available_at_ts"] = available_at_ts
+
+    def _rsi_blocks(self, state: Dict[str, Any], side: str) -> bool:
+        """True when a configured hourly RSI gate forbids this entry side."""
+        rsi = state.get("htf_rsi14")
+        if rsi is None:
+            # Warmup / thin history: do not block (gate inactive until RSI known).
+            return False
+        r = float(rsi)
+        rmax = self.config.get("entry_rsi_max")
+        rmin = self.config.get("entry_rsi_min")
+        if rmax is not None and r > float(rmax):
+            return True
+        if rmin is not None and r < float(rmin):
+            return True
+        if bool(self.config.get("entry_rsi_with_side")):
+            if side == "long" and r < 55.0:
+                return True
+            if side == "short" and r > 45.0:
+                return True
+        return False
 
     def _htf_blocks(self, state: Dict[str, Any], side: str) -> bool:
         if not bool(self.config.get("skip_both_opposed")):
@@ -577,6 +680,7 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
                     "consec_wins": state.get("consec_wins"),
                     "week_sitout": state.get("week_sitout"),
                     "skip_entry_months": self.config.get("skip_entry_months"),
+                    "skip_entry_weekdays": self.config.get("skip_entry_weekdays"),
                     "week_sitout_after_pts": self.config.get("week_sitout_after_pts"),
                 },
             )
@@ -599,49 +703,47 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
         )
 
     def _exit_orders(self, trade_id: str, direction: str, trade: Dict[str, Any]) -> List[OrderIntent]:
-        exit_side = "sell" if direction == "Long" else "buy"
         dd30_qty = int(trade.get("dd30_qty") if trade.get("dd30_qty") is not None else self.config["dd30_qty"])
         dd50_qty = int(trade.get("dd50_qty") if trade.get("dd50_qty") is not None else self.config["dd50_qty"])
         entry_qty = int(trade.get("entry_qty") or self.config["entry_qty"])
+        # Remainder beyond DD cuts sits on the true 1R stop (enables v2b-like 1/0/0 and 1/1/1).
+        stop_qty = max(0, entry_qty - dd30_qty - dd50_qty)
+        trade["stop_qty"] = stop_qty
         out: List[OrderIntent] = []
         if dd30_qty > 0:
             out.append(
-                OrderIntent.create(
-                    strategy_id=self.instance.strategy_id,
-                    trade_id=trade_id,
-                    instrument=self.instance.instrument,
-                    account_mode=self.instance.account_mode,
-                    side=exit_side,
-                    order_type="stop",
-                    quantity=dd30_qty,
-                    stop_price=float(trade["dd30"]),
-                    reason="dd30",
-                    requires_verification=False,
-                    reduce_only=True,
-                    bracket_role="dd30",
-                )
+                self._stop_exit(trade_id, direction, dd30_qty, float(trade["dd30"]), "dd30")
             )
         if dd50_qty > 0:
             out.append(
-                OrderIntent.create(
-                    strategy_id=self.instance.strategy_id,
-                    trade_id=trade_id,
-                    instrument=self.instance.instrument,
-                    account_mode=self.instance.account_mode,
-                    side=exit_side,
-                    order_type="stop",
-                    quantity=dd50_qty,
-                    stop_price=float(trade["dd50"]),
-                    reason="dd50",
-                    requires_verification=False,
-                    reduce_only=True,
-                    bracket_role="dd50",
-                )
+                self._stop_exit(trade_id, direction, dd50_qty, float(trade["dd50"]), "dd50")
+            )
+        if stop_qty > 0:
+            out.append(
+                self._stop_exit(trade_id, direction, stop_qty, float(trade["stop"]), "stop")
             )
         out.append(
             self._limit_exit(trade_id, direction, entry_qty, float(trade["target"]), "target")
         )
         return out
+
+    def _stop_exit(
+        self, trade_id: str, direction: str, qty: int, price: float, reason: str
+    ) -> OrderIntent:
+        return OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=trade_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side="sell" if direction == "Long" else "buy",
+            order_type="stop",
+            quantity=qty,
+            stop_price=price,
+            reason=reason,
+            requires_verification=False,
+            reduce_only=True,
+            bracket_role=reason,
+        )
 
     def _limit_exit(
         self, trade_id: str, direction: str, qty: int, price: float, reason: str
@@ -748,6 +850,7 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
             "primary_count": 0,
             "pending_shift_side": "",
             "pending_shift_parent": "",
+            "shadow_primary": {},
             "current_leg_open": False,
             "active_trade_id": "",
             "done_week": False,
@@ -760,6 +863,69 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
         state.update(prev_htf)
         self.state = state
         return state
+
+    def _research_campaign_treatment(self, dt: datetime, primary_count: int) -> str:
+        if dt.weekday() != 2:
+            return "original"
+        all_wed = str(self.config.get("research_all_wednesday_treatment") or "original").lower()
+        if all_wed in {"skip", "shift"}:
+            return all_wed
+        first = str(self.config.get("research_wednesday_first_treatment") or "original").lower()
+        if primary_count == 0 and first in {"skip", "shift", "half"}:
+            return first
+        return "original"
+
+    def _advance_shadow_primary(self, bar, state: Dict[str, Any]) -> Optional[List[Any]]:
+        """Advance a skipped primary using only the newly completed 15m bar."""
+        shadow = state.get("shadow_primary") or {}
+        if not shadow:
+            return None
+        if str(bar.ts) <= str(shadow.get("signal_ts") or ""):
+            return []
+        if shadow.get("status") == "pending_fill":
+            shadow["entry_price"] = float(bar.open)
+            shadow["entry_ts"] = bar.ts
+            shadow["status"] = "open"
+
+        direction = str(shadow.get("direction") or "")
+        entry = float(shadow.get("entry_price"))
+        R = float(shadow.get("R") or 0.0)
+        reward = float(self.config.get("reward_R") or 2.0)
+        if direction == "Long":
+            dd50_hit = float(bar.low) <= entry - 0.50 * R
+            target_hit = float(bar.high) >= entry + reward * R
+        else:
+            dd50_hit = float(bar.high) >= entry + 0.50 * R
+            target_hit = float(bar.low) <= entry - reward * R
+        week_end = _friday_week_end_due(_parse_ny(bar.ts))
+        if not dd50_hit and not target_hit and not week_end:
+            state["shadow_primary"] = shadow
+            return []
+
+        # Stop-first convention matches PaperBroker when both thresholds occur.
+        outcome = "dd50" if dd50_hit else "target" if target_hit else "week_end"
+        treatment = str(shadow.get("treatment") or "skip")
+        if treatment == "shift" and outcome == "dd50":
+            state["pending_shift_side"] = "Short" if direction == "Long" else "Long"
+            state["pending_shift_parent"] = "shadow:%s" % str(shadow.get("signal_ts") or "")
+        state["shadow_primary"] = {}
+        return [
+            feature_snapshot(
+                self.instance,
+                "monday_or_shadow_campaign",
+                bar.ts,
+                event_ts=str(shadow.get("signal_ts") or bar.ts),
+                available_at_ts=bar.ts,
+                source="completed_15m_shadow_path",
+                value_ref="%s:%s:%s" % (treatment, direction, outcome),
+                metadata={
+                    **shadow,
+                    "outcome": outcome,
+                    "completion_ts": bar.ts,
+                    "pending_shift_side": state.get("pending_shift_side") or "",
+                },
+            )
+        ]
 
     def _week_sitout_threshold(self) -> float:
         try:
@@ -785,6 +951,25 @@ class MondayOrBreakoutStrategy(StrategyPlugin):
         if not months:
             return False
         return int(dt.month) in months
+
+    def _skip_entry_weekdays(self) -> set:
+        raw = self.config.get("skip_entry_weekdays") or []
+        out = set()
+        if isinstance(raw, (list, tuple)):
+            for d in raw:
+                try:
+                    di = int(d)
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= di <= 6:
+                    out.add(di)
+        return out
+
+    def _weekday_entry_blocked(self, dt: datetime) -> bool:
+        days = self._skip_entry_weekdays()
+        if not days:
+            return False
+        return int(dt.weekday()) in days
 
     def _week_sitout_active(self, state: Dict[str, Any], *, for_shifted: bool) -> bool:
         thr = self._week_sitout_threshold()
@@ -900,3 +1085,29 @@ def _sma(vals: List[float], n: int) -> Optional[float]:
     if len(vals) < n:
         return None
     return float(sum(vals[-n:]) / n)
+
+
+def _rsi_last(closes: List[float], period: int = 14) -> Optional[float]:
+    """Wilder-style RSI on completed hourly closes; None until warm."""
+    if len(closes) < period + 1:
+        return None
+    gains = 0.0
+    losses = 0.0
+    for i in range(1, period + 1):
+        d = closes[i] - closes[i - 1]
+        if d >= 0:
+            gains += d
+        else:
+            losses -= d
+    avg_gain = gains / period
+    avg_loss = losses / period
+    for i in range(period + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        gain = d if d > 0 else 0.0
+        loss = -d if d < 0 else 0.0
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+    if avg_loss <= 1e-12:
+        return 100.0 if avg_gain > 0 else 50.0
+    rs = avg_gain / avg_loss
+    return 100.0 - (100.0 / (1.0 + rs))

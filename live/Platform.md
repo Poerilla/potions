@@ -1,7 +1,7 @@
 # Potions Live Platform — External Scrutiny Reference
 
-**Version:** 0.4.3
-**Date:** 2026-12-16
+**Version:** 0.4.12
+**Date:** 2026-12-21
 **Audience:** External quants, developers, allocator diligence reviewers  
 **Scope:** Platform machinery only — not strategy rule definitions. Promotion status, rule-family names, and proprietary signal definitions are intentionally kept in internal research trackers. For validation design see [`live/specs/CAUSAL_VALIDATION_MASTER_SPEC.md`](specs/CAUSAL_VALIDATION_MASTER_SPEC.md). For audit pass/fail see [`data/docs/AUDIT_TRACKER.md`](../data/docs/AUDIT_TRACKER.md).
 
@@ -115,6 +115,16 @@ Replay drivers must raise `StrategyInstance.max_contracts` to the largest
 declared override. Current use is the separate rare-SMA150 paper experiment,
 not a production default.
 
+**`v2b_scaleout` directional session participation (2026-12-24):** optional
+`session_direction_sizing_overrides` maps a completed session feature to a
+specific `Long` or `Short` arm. The plugin resolves side eligibility and
+sizing before constructing the entry OCO, so disabling one arm produces a
+single resting stop rather than an OCO whose absent sibling changes sizing.
+An explicitly mapped malformed, missing-availability, or future row fails
+closed for that side; an unmapped side retains the ordinary book. Directional
+rows remain subordinate to prior-opposed/aligned gates and are persisted in
+entry feature snapshots. The default is empty/off.
+
 **`v2b_scaleout` fixed OCO/state contract (2026-12-16):** Initial long and
 short OCO orders share one campaign id but retain separate
 `sizing_by_direction` rows; arming one side may not overwrite the sibling's
@@ -126,6 +136,28 @@ pass (the canonical futures replay supplies the actual 16:00 bar). The legacy
 same-completed-bar `market_close` path is opt-in compatibility behavior, not a
 causal validation default. Regression coverage:
 `live/tests/test_v2b_fixed_oco_state.py`.
+
+The optional `oco_long_runner_only` flag is an explicit compatibility model,
+not an OCO overwrite side effect. It changes only the Long arm of an actual
+two-sided OCO campaign to `tp1_qty=0`, `tp2_qty=0`; Shorts and single-arm Longs
+retain configured sizing. The USDJPY Asia-range demo enables it to preserve
+the archived highest-N/S `0/0/7` OCO-Long behavior across restarts. It defaults
+off for every other strategy.
+
+**`monday_or_breakout` Wednesday shadow research controls (2026-12-24):**
+default-off `research_wednesday_first_treatment` and
+`research_all_wednesday_treatment` support frozen skip/shift diagnostics.
+After a completed breakout signal, a skipped campaign receives a causal shadow
+fill on a later bar; the weekly campaign sequence advances exactly once. The
+shadow remains active until target, DD50, or Friday expiry under stop-first
+same-bar ordering. Only a completed DD50 can arm the incumbent opposite-range
+shift, and that shifted order still requires a later completed close and a
+later broker fill. The `half` treatment uses explicit executable integer
+quantities. These controls do not change default or deployed Monday-OR books.
+
+**`daily_p75_retest_limit` campaign sequence shadow (2026-12-21):** optional `campaign_take_seqs` (for example `1,3`). Empty leaves the unfiltered per-range cap unchanged. Skipped filled-campaign opportunities keep a virtual entry/stop/target/range-replacement lifecycle so later sequences stay aligned with the unfiltered cap. Opportunity sequence and executed campaign count both reset on a new P75 range. Default off. Research use only.
+
+**`daily_p75_retest_limit` shifted campaign 2 (2026-12-21):** optional research `shifted_campaign2` (default off). After campaign 1 fails to reach TP2, campaign 2 is armed only on the opposite P75 extreme, mapping the Monday OR shifted-primary second chance onto the hourly P75 range. `shifted_lifecycle` is `matched` or `independent`. `shifted_risk` is `S1` (original planned 1R target) or `S2` (1R from actual fill). Campaigns 1 and 3 keep the original retest-limit geometry. Default off leaves every banked book unchanged.
 
 **Tier-1 plugin classes (validation focus):**
 
@@ -183,7 +215,7 @@ Market/stop fills apply `slippage_ticks` adverse; optional `SpreadModel` widens 
 - **Gate-off**: local `cancel_order` resolves remote ids from the pending snapshot when `_oanda_order_ids` is cold after restart; defers a strategy-scoped orphan sweep so remote rests survive a forgotten local open set.
 - **Entry refresh**: `modify_order(..., reason=refresh_entry)` prefers **cancel + resubmit** over `replace_order` so every cancel is audited and the old remote id cannot remain mapped. PaperBroker keeps in-place modify.
 - Alert event `pending_remote_gt_local_open` when tagged remote pending exceeds local open.
-- **Fill matching:** `on_fill` resolves only via `clientExtensions.id` / `clientOrderID` / mapped remote `orderID`. It does **not** attach untagged fills to “any active order on the instrument” (that false-filled a v2b `runner_stop` on a shared account and left the real OANDA STOP live until it opened an unprotected long). Fills against already-terminal local orders are ignored (`fill_ignored_terminal_local`) and surface as `fill_unmatched`.
+- **Fill matching:** `on_fill` resolves only via `clientExtensions.id` / `clientOrderID` / mapped remote `orderID`. It does **not** attach untagged fills to “any active order on the instrument” (that false-filled a v2b `runner_stop` on a shared account and left the real OANDA STOP live until it opened an unprotected long). `apply_account_changes` first maps each sibling `ordersFilled` remote id to its `clientExtensions.id`, so a transaction carrying only OANDA's `orderID` still reaches Engine and strategy state. A filled status always has zero remaining quantity. If OANDA marks a local order filled but supplies no recoverable fill transaction, the adapter emits `filled_order_without_local_fill` and freezes new entries rather than fabricating fill price or P/L; reduce-only exits remain allowed. Fills against already-terminal local orders are ignored unless they are the recoverable first fill for that order.
 - **Open-order status set (2026-08-21):** plugins / RiskManager treat
   `OPEN_ORDER_STATUSES` = `submitted|partially_filled|working|pendingnew|accepted|pending`
   as open. OANDA marks accepted rests `working`; omitting that status made
@@ -231,6 +263,13 @@ Strategy-local containment around the flat-file OANDA demos (`live/demo/oanda_da
   refresh/holdout, matched-exposure null, timing/shift null, and FDR correction.
   If it reduces losses but the refresh remains negative, classify it as a risk
   throttle or sit-out lead, not a promoted strategy.
+
+The NAS100 normal-width demo is the reference implementation: its persisted
+history excludes same/future session rows before ranking, keeps only the final
+60 completed observations, and requires 20 observations. Offline parity tests
+compare every banked row to the research table. Seed refresh must use completed
+OANDA M15 09:30 candles only; a missing/short seed blocks entries rather than
+falling back to full-sample thresholds.
 
 Current Tier-1 emitters: selected intraday, hourly, higher-timeframe breakout, and trend-following plugins. Regenerated replay states now include `feature_snapshots.csv` and header-only `causality_violations.csv` when no violations occurred.
 
@@ -345,6 +384,10 @@ Outputs: `SCORECARD_REPORT.md`, `index.html`, `scorecard_data.json`, one-page va
 
 Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), reachable stress, lot-correct where applicable, sufficient sample, flat EOY for flat-book comparisons, no unresolved accounting warning. Indefinite books stay in a separate **NOT RANKABLE** panel with forced-flat / reachable full-stack stress / max inventory / EOY lots / margin. Lot-correct reachable metrics supersede raw/archive stress when both exist.
 
+**Portfolio margin evidence:** keep maximum complete-book initial margin (prospective entry capacity) separate from timestamped maintenance margin on contracts actually open. Charging every potential tranche's maximum margin whenever any sleeve has exposure is a conservative arithmetic stress diagnostic, not evidence of broker liquidation. A liquidation claim requires synchronized open quantity, marked equity, applicable maintenance schedule, and deficit at the same timestamp. Annual portfolio resizes must preserve carried positions or defer until flat; requested, permitted, rejected, and filled exposure remain separate. Historical survivability stays provisional when point-in-time broker schedules are unavailable. Known-answer reconstruction: `live/state/futures_cfd_equities_adaptive_regime_study/allocation_extension/MARGIN_FAILURE_RECONSTRUCTION.csv`.
+
+**Portfolio result equivalence:** summing standalone tapes is discovery arithmetic, not a broker-executable portfolio. A forward-equivalent result requires sizes frozen from information available before each decision, executable integer quantities where the venue requires them, synchronized MTM, and one shared-account replay covering order reservation, same-instrument netting/ownership, OCO cancellation, financing, point-in-time margin/liquidation, and restart reconciliation. Retrospective DD normalization may compare signal shapes, but its dollars, CAGR, margin, and rank are not prospective. A chronological slice consulted during family/config selection is selection-conditioned, not untouched out-of-sample evidence. Known-answer audit: `live/state/frozen_portfolio_research_shortlists/codex_realism_causality_review_20261220/`.
+
 **Regime overlap:** [`live/regime_overlap.py`](regime_overlap.py) classifies pairs as `SEPARATE_REGIMES | CONDITIONAL_OVERLAP | SAME_SLEEVE | UNRESOLVED` (NY session date + direction joins; exact strategy/version/book identity required). The legacy OR rule `Jaccard < t OR |ρ| < t ⇒ separable` is removed.
 
 **Exit attribution (10R / EOD-survivor):** [`live/exit_attribution.py`](exit_attribution.py) attributes P&L by exit mechanism and refuses a “10R moonshot” label when BE-protected EOD-survivor P&L dominates.
@@ -417,6 +460,12 @@ Comparable Core Board rows must pass: variant complete, USD-normalized (JPY), re
 
 Any change to fill semantics, causality guards, or reported metrics **must update this file** in the same PR as code/tests.
 
+**2026-12-24 (v0.4.14):** Added default-off direction-specific V2B session sizing and causal Monday-OR Wednesday research shadows. Direction eligibility is resolved before OCO creation; malformed/future mapped sides fail closed. Skipped Wednesday campaigns fill only after a completed signal, advance sequence once, and can arm the incumbent opposite-range shift only after a later DD50 completion. The frozen Regime Atlas Engine study records zero causal violations. Asia's archived N/S 7.23 is retained only as a historical tape because it used effective 1/1/5 exits and same-completed-bar EOD fills; corrected 3/1/3 results use a real later broker bar. No deployed defaults changed.
+
+**2026-12-21 (v0.4.12):** Documented optional `daily_p75_retest_limit` `campaign_take_seqs` shadow lifecycle for skipped range campaigns. Default off; unfiltered cap books unchanged (§5).
+
+**2026-12-21 (v0.4.13):** Documented optional `daily_p75_retest_limit` `shifted_campaign2` research mapping of Monday OR shifted-primary onto campaign 2. Default off; unfiltered books unchanged (§5).
+
 **2026-12-16:** Added causal futures-contract selection, session-completeness,
 rolling-normalization/filter availability, label/code parity, refresh/null/FDR
 requirements, and mandatory strategy-build preflight. These controls follow the
@@ -438,6 +487,75 @@ but the inherited OR-normal filter lowers winner N/S in all five and no null
 survives BH. Refresh is positive only for ES/MES, negative for NQ, too thin for
 YM, and absent for MYM. The MYM gate convention is now locked to left-label
 plus one-hour availability; the earlier fixed-batch MYM prior row is withdrawn.
+
+**2026-12-17 (v0.4.5):** Made the Asia-range OCO-Long runner-only ladder an
+explicit restart-stable strategy option and hardened OANDA account changes so
+sibling `ordersFilled` rows can identify remote-only fill transactions. Missing
+fill details now freeze entries and leave an audit event. Added a causal native
+range-width study: only NAS100 base V2B passes the preregistered null gates;
+clean-break and prior-opposed remain research leads, while Asia and Monday OR
+reject the width filter. No running demo configuration was changed.
+
+**2026-12-17 (v0.4.6):** Added a live-parity normal-width gate to
+`v2b_scaleout`: after the 09:44 left-labelled bar completes, the current OR is
+ranked with at most 59 strictly earlier completed sessions using pandas-average
+tie ranks. Warm-up, missing seed, narrow, and wide states fail closed before
+entry arms; state and `FeatureSnapshot` persist width/rank/bucket/n and
+availability. The NAS100 base `S_1_1_1` OANDA wrapper, account-006 ownership,
+fresh 59-session seed, and deterministic 40-session chart pack are wired and
+tested, but the daemon is not running because OANDA pricing/instrument endpoints
+return 403 for account 006.
+
+**2026-12-17 (v0.4.7):** Added a causal NAS100 normal-width V2B sizing sweep.
+Sizing comparisons must replay every distinct TP1/TP2/runner presence class;
+quantity scaling is allowed only within an unchanged class and must pass an
+independent full Engine parity cell. The reference run uses 679 sessions with
+a complete 15-bar OR and real 16:00 next-pass close, quarantines 34 incomplete
+sessions, and freezes a 2023-02-16 chronological holdout. `S_0_0_3` and
+`S_0_3_0` improve same-stress N/S versus `S_1_1_1`, but remain paper-only
+
+**2026-12-20:** `v2b_clean_break` accepts optional `use_or_width_normal_filter` (default off). After the native 09:30–09:45 opening range completes, the session width is ranked against the trailing 60 strictly earlier completed widths. Warm-up and non-normal buckets fail closed and skip the whole session. Width history persists across flatten. The running clean-break demo leaves the gate off. Reference: `live/state/certified_cfd_fx_basket_study/a2_clean_break_width/`.
+
+**2026-12-18 (v0.4.8):** Audited US30 Monday OR `M3_S3_R2` plus the fib70
+campaign sit-out. Monday OR replays must distinguish RTH-only broker matching
+from a CFD's 24-hour protective-order path: on an RTH-only tape, a market
+flatten submitted after processing the completed Friday 15:45-16:00 bar can
+defer to Monday rather than exit Friday. Left-labelled 15m feature snapshots
+must also disclose physical availability at label +15m; strict next-label
+fills preserve economic sequencing but do not make the recorded start label a
+true completion timestamp. Campaign reports must charge the declared
+completed-unit fee exactly once, and generic fill loaders may not infer entry
+direction from `buy` versus `sell` because that reverses short campaigns.
+Post-hoc campaign filters are descriptive until an integrated Engine replay
+confirms weekly quotas, shifted-leg state, and 24h exits. Reference:
+`live/state/us30_monday_fib70_cont_improvement_20261218/`.
+
+**2026-12-18 (v0.4.9):** Added a production
+`monday_or_fib_continuation` plugin and OANDA practice wiring. Full-session
+completed M15 bars maintain prior-week and WTD extrema, but the inherited
+Monday OR and entry decisions execute only during RTH. Missing prior-week state
+fails closed. A midweek OANDA warm start fetches 45 days of completed M15
+candles, requires a completed-hour MA150, seeds
+features without replaying historical orders, and marks the current week done.
+Production replay matches the audited integrated fib70 tape exactly (2,051
+fills, 744 entries, zero guard rows). Corrected charts derive direction only
+from `reason=entry`, plot every fill, and shade the completed Monday OR. Account
+ownership is one strategy per account+instrument; account-002 US30 moved from
+the stopped yearly-ORB sleeve to the fib70 demo only after broker-flat and token
+checks. This paper deployment does not override the failed BH promotion gate.
+
+**2026-12-18 (v0.4.10):** Active OANDA monitoring now has a single private
+coverage registry (`live/demo/monitoring_registry.py`) checked against the PID-
+synchronized `RUNNING_DAEMONS.json`. Daily adherence covers every alive routing
+book, replays both current and fresh spawn configuration, and raises an explicit
+coverage alarm rather than silently omitting a new daemon. Scheduled adherence
+mail is Cursor-composed from the mechanical report into checked plain-text and
+self-contained HTML alternatives; deterministic HTML is the fallback, and the
+raw report is attached. Public tear-sheet export has the same active-book
+coverage gate but crosses only generic public tab ids. Payload and pre-push scans
+reject instrument codes, account ids, internal strategy/plugin names, gate/width
+terms, sizing language, and repository paths. Public performance remains local
+strategy-sleeve P/L only, never account NAV.
 
 **2026-11-25:** Added fail-safe, point-in-time `v2b_scaleout`
 `session_sizing_overrides` and replay `max_contracts` wiring for the isolated

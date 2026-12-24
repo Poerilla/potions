@@ -99,6 +99,9 @@ def strategy_config_payload() -> Dict[str, Any]:
         "trail_at_frac": 0.6,
         "trail_to": "entry",
         "pyramid_place_2r_target": True,
+        # Broker-resting OR-low stop until the trail arms (A/B N/S 6.18 -> 6.17,
+        # live/state/nas100_clean_break_safety_stop_20261110).
+        "pyramid_safety_stop": True,
         "entry_offset_ticks": 2,
         # Floor OANDA wall-clock entry fills to left-label 5m bar.ts so
         # clean-validation + close_back_into_range actually run.

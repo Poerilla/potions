@@ -48,9 +48,28 @@ def _is_quarterly_range_book(strategy_id: str) -> bool:
     return "quarterly_range" in value or "quarterly_breakout" in value
 
 
-def _is_daily_swing_book(strategy_id: str) -> bool:
+def _is_daily_p75_book(strategy_id: str, strategy_type: str = "") -> bool:
+    value = ("%s %s" % (strategy_id, strategy_type)).lower()
+    return "daily_p75" in value or "p75_retest" in value
+
+
+def _state_strategy_type(state_root: Path) -> str:
+    path = Path(state_root) / "strategy_instances.csv"
+    if not path.exists():
+        return ""
+    raw = pd.read_csv(path)
+    if raw.empty or "strategy_type" not in raw.columns:
+        return ""
+    return str(raw.iloc[0]["strategy_type"] or "")
+
+
+def _is_daily_swing_book(strategy_id: str, strategy_type: str = "") -> bool:
     """Daily-bar swing books charted on ES_D / FX_D rather than 1m windows."""
-    return _is_yearly_orb_book(strategy_id) or _is_quarterly_range_book(strategy_id)
+    return (
+        _is_yearly_orb_book(strategy_id)
+        or _is_quarterly_range_book(strategy_id)
+        or _is_daily_p75_book(strategy_id, strategy_type)
+    )
 
 
 def _prior_quarter_bounds(entry_ts: pd.Timestamp) -> Tuple[pd.Timestamp, pd.Timestamp]:
@@ -141,6 +160,36 @@ def _daily_trade_dates(row, fills_df: Optional[pd.DataFrame]) -> Tuple[pd.Timest
             exit_ts = pd.Timestamp(exits["plot_ts"].max()) if not exits.empty else entry_ts
             return entry_ts, exit_ts
     return pd.Timestamp(row.entry_ts).tz_localize(None).normalize(), pd.Timestamp(row.exit_ts).tz_localize(None).normalize()
+
+
+def _window_for_p75_daily(entry_ts: pd.Timestamp, exit_ts: pd.Timestamp) -> Tuple[pd.Timestamp, pd.Timestamp]:
+    start = pd.Timestamp(entry_ts).tz_localize(None).normalize() - pd.Timedelta(days=40)
+    end = pd.Timestamp(exit_ts).tz_localize(None).normalize() + pd.Timedelta(days=12)
+    return start, end
+
+
+def _add_p75_levels(ax, orders_path: Optional[Path], trade_id: str) -> None:
+    if orders_path is None or not orders_path.exists():
+        return
+    orders = pd.read_csv(orders_path)
+    if orders.empty or "trade_id" not in orders.columns:
+        return
+    g = orders[orders["trade_id"].astype(str) == str(trade_id)]
+    if g.empty:
+        return
+    entries = g[(g["bracket_role"].astype(str) == "entry") & (g["order_type"].astype(str) == "limit")]
+    stops = g[(g["bracket_role"].astype(str) == "stop") & g["stop_price"].notna()]
+    tps = g[g["bracket_role"].astype(str).isin(["tp1", "tp2", "runner"]) & g["limit_price"].notna()]
+    if not entries.empty and pd.notna(entries.iloc[0].get("limit_price")):
+        px = float(entries.iloc[0]["limit_price"])
+        ax.axhline(px, color="#0057b8", linestyle="--", linewidth=0.9, alpha=0.8, label="range entry")
+    if not stops.empty:
+        sl = float(pd.to_numeric(stops.iloc[0]["stop_price"], errors="coerce"))
+        if sl == sl:
+            ax.axhline(sl, color="#c62828", linestyle=":", linewidth=0.9, alpha=0.8, label="range stop")
+    for _idx, row in tps.drop_duplicates(subset=["bracket_role"]).iterrows():
+        px = float(row["limit_price"])
+        ax.axhline(px, color="#2e7d32", linestyle="-.", linewidth=0.8, alpha=0.75, label=str(row["bracket_role"]))
 
 
 def _window_for_yorb_daily(entry_ts: pd.Timestamp, exit_ts: pd.Timestamp) -> Tuple[pd.Timestamp, pd.Timestamp]:
@@ -292,8 +341,10 @@ def chart_sample(
     loss_df = _sample_even(campaigns[campaigns["net_usd"] <= 0], losses)
     sample = pd.concat([win_df, loss_df]).sort_values("entry_ts").reset_index(drop=True)
 
-    daily_mode = _is_daily_swing_book(paths.strategy_id)
+    strategy_type = _state_strategy_type(paths.state_root)
+    daily_mode = _is_daily_swing_book(paths.strategy_id, strategy_type)
     quarterly_mode = _is_quarterly_range_book(paths.strategy_id)
+    p75_mode = _is_daily_p75_book(paths.strategy_id, strategy_type)
     daily_candles = pd.DataFrame()
     gby: Dict[date, pd.DataFrame] = {}
     if daily_mode:
@@ -350,6 +401,8 @@ def chart_sample(
             entry_plot_ts, exit_plot_ts = _daily_trade_dates(row, fills_df)
             if quarterly_mode:
                 start, end = _window_for_quarterly_daily(entry_plot_ts, exit_plot_ts)
+            elif p75_mode:
+                start, end = _window_for_p75_daily(entry_plot_ts, exit_plot_ts)
             else:
                 start, end = _window_for_yorb_daily(entry_plot_ts, exit_plot_ts)
             candles = daily_candles[(daily_candles.index >= start) & (daily_candles.index <= end)]
@@ -384,6 +437,8 @@ def chart_sample(
         if daily_mode:
             if quarterly_mode:
                 _add_quarterly_levels(ax, candles, entry_plot_ts)
+            elif p75_mode:
+                _add_p75_levels(ax, paths.orders, str(row.trade_id))
             else:
                 _add_yorb_levels(ax, candles, entry_plot_ts)
             _draw_daily_trade(ax, row, fills_df, entry_plot_ts, exit_plot_ts)

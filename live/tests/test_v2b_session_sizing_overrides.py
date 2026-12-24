@@ -144,3 +144,57 @@ def test_entry_snapshot_uses_latest_prerequisite_and_retains_sizing_metadata() -
         assert metadata["session_sizing_override"]["available_at_ts"] == available_at
     finally:
         plugin._test_temp.cleanup()
+
+
+def test_direction_override_disables_short_without_false_oco() -> None:
+    plugin = _plugin({}, events=PRIOR_EVENT)
+    try:
+        plugin.config["prior_opposite_only"] = False
+        plugin.config["session_direction_sizing_overrides"] = {
+            SESSION: {
+                "Short": {
+                    "enabled": False,
+                    "available_at_ts": "2026-08-11T16:00:00-04:00",
+                    "feature": "adx_d1",
+                }
+            }
+        }
+        state = {
+            "session_date": SESSION,
+            "or_high": 101.0,
+            "or_low": 99.0,
+            "entry_armed": [],
+            "trades": {},
+            "trade_seq": 0,
+        }
+        orders = plugin._entry_orders(ARM_TS, state, ["Long", "Short"], price=100.0)
+        assert len(orders) == 1
+        assert orders[0].side == "buy"
+        assert orders[0].oco_group == ""
+    finally:
+        plugin._test_temp.cleanup()
+
+
+def test_future_direction_override_fails_closed_for_explicit_side() -> None:
+    plugin = _plugin({}, events=PRIOR_EVENT)
+    try:
+        plugin.config["prior_opposite_only"] = False
+        plugin.config["session_direction_sizing_overrides"] = {
+            SESSION: {
+                "Short": {
+                    "enabled": True,
+                    "entry_qty": 4,
+                    "tp1_qty": 2,
+                    "tp2_qty": 0,
+                    "available_at_ts": "2026-08-12T10:01:00-04:00",
+                }
+            }
+        }
+        assert plugin._sizing_for_entry(ARM_TS, "Short") is None
+        assert plugin._sizing_for_entry(ARM_TS, "Long") == {
+            "entry_qty": 5,
+            "tp1_qty": 1,
+            "tp2_qty": 1,
+        }
+    finally:
+        plugin._test_temp.cleanup()

@@ -79,7 +79,8 @@ LIVE_UNITS_PER_LOT = 100_000
 # Live OANDA $ ≈ (book_qty * LIVE_UNITS_PER_LOT) * Δprice / USDJPY_rate (JPY PnL→USD).
 # Do not compare raw research nets to account balance moves without that conversion.
 PERFORMANCE_REVIEW_SIZING_NOTE = (
-    "Asia-range live size = S_3_1_3 lots (entry 7 / tp1 3 / tp2 1 × 100k OANDA units). "
+    "Asia-range live size = S_3_1_3 lots (entry 7 / tp1 3 / tp2 1 × 100k OANDA units); "
+    "OCO Long entries explicitly use the validated de-facto 0/0/7 runner-only ladder. "
     "Research hub nets use POINT_VALUES scaling and are not 1:1 with OANDA cash PnL; "
     "convert before performance reviews. Shadow/candle-sim stay on research book qtys."
 )
@@ -600,6 +601,7 @@ def strategy_config_payload(spec: AsiaRangeDemoSpec, output_root: Path) -> Dict[
         "entry_qty": sizing["entry_qty"],
         "tp1_qty": sizing["tp1_qty"],
         "tp2_qty": sizing["tp2_qty"],
+        "oco_long_runner_only": True,
         "units_per_lot": sizing["units_per_lot"],
         "book_entry_lots": sizing["book_entry_lots"],
         "book_tp1_lots": sizing["book_tp1_lots"],
@@ -630,7 +632,7 @@ def strategy_config_payload(spec: AsiaRangeDemoSpec, output_root: Path) -> Dict[
         "signal_price": "mid",
         "fill_price": "bid_ask" if spec.paper_only else "oanda",
         "book": spec.book,
-        "variant": "skip_months+roll50_wr40_pf1",
+        "variant": "skip_months+roll50_wr40_pf1+oco_long_runner_only",
     }
 
 
@@ -1325,6 +1327,16 @@ def spawn_daemon(*, spec: AsiaRangeDemoSpec, output_root: Path, max_ticks: int =
     pidfile_path(output_root).write_text("%s\n" % proc.pid, encoding="utf-8")
     append_progress(output_root, "spawned daemon pid=%s cmd=%s" % (proc.pid, " ".join(cmd)))
     print("spawned pid=%s" % proc.pid)
+    try:
+        import time as _time
+
+        from potions.live.demo.singleton import sync_pid_registry
+
+        _time.sleep(1.0)
+        inv = sync_pid_registry(output_root=output_root, reason="daemon-spawn:%s" % spec.cli_command)
+        print("PID registry: %s (%d books)" % (inv.get("path"), len(inv.get("books") or {})))
+    except Exception as exc:  # noqa: BLE001
+        print("PID registry sync warning: %s" % exc)
     return 0
 
 

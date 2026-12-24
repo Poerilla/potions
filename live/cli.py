@@ -630,6 +630,14 @@ def _demo_nas100_oanda_output_root(args) -> Path:
     return default_output_root()
 
 
+def _demo_nas100_normal_width_oanda_output_root(args) -> Path:
+    from .demo.nas100_v2b_normal_width_oanda import default_output_root
+
+    if getattr(args, "output_root", ""):
+        return Path(args.output_root)
+    return default_output_root()
+
+
 def _demo_spx500_oanda_output_root(args) -> Path:
     from .demo.spx500_v2b_ungated_oanda import default_output_root
 
@@ -698,6 +706,33 @@ def cmd_demo_nas100_v2b_oanda_stop(args) -> int:
     from .demo.nas100_v2b_ungated_oanda import stop_daemon
 
     return stop_daemon(_demo_nas100_oanda_output_root(args))
+
+
+def cmd_demo_nas100_v2b_normal_width_oanda(args) -> int:
+    from .demo.nas100_v2b_normal_width_oanda import run_stream_loop, spawn_daemon
+    from .oanda import OandaConfig
+
+    output_root = _demo_nas100_normal_width_oanda_output_root(args)
+    if args.daemon:
+        return spawn_daemon(
+            output_root=output_root,
+            max_ticks=int(args.max_ticks or 0),
+            oanda_config_path=getattr(args, "oanda_config", "") or "",
+        )
+    config = OandaConfig.from_json_file(Path(args.oanda_config)) if getattr(args, "oanda_config", "") else OandaConfig.from_env()
+    return run_stream_loop(output_root=output_root, config=config, max_ticks=int(args.max_ticks or 0))
+
+
+def cmd_demo_nas100_v2b_normal_width_oanda_status(args) -> int:
+    from .demo.nas100_v2b_normal_width_oanda import status_daemon
+
+    return status_daemon(_demo_nas100_normal_width_oanda_output_root(args))
+
+
+def cmd_demo_nas100_v2b_normal_width_oanda_stop(args) -> int:
+    from .demo.nas100_v2b_normal_width_oanda import stop_daemon
+
+    return stop_daemon(_demo_nas100_normal_width_oanda_output_root(args))
 
 
 def cmd_demo_spx500_v2b_oanda(args) -> int:
@@ -1856,6 +1891,14 @@ def build_parser() -> argparse.ArgumentParser:
     demo_restart.add_argument("--email", action="store_true", help="Email the restart outcome")
     demo_restart.set_defaults(func=cmd_demo_restart)
 
+    demo_sync_pids = sub.add_parser(
+        "demo-sync-pids",
+        help="Sync live/demo/RUNNING_DAEMONS.json + oanda_account_configs/*_META.json from pidfiles",
+    )
+    demo_sync_pids.add_argument("--book", default="", help="Optional single demo dirname; default = all")
+    demo_sync_pids.add_argument("--reason", default="demo-sync-pids")
+    demo_sync_pids.set_defaults(func=cmd_demo_sync_pids)
+
     demo_paper = sub.add_parser(
         "demo-eurusd-v2b-paper",
         help="EURUSD v2b ungated paper demo (OANDA prices, local PaperBroker; --daemon for background)",
@@ -1963,6 +2006,32 @@ def build_parser() -> argparse.ArgumentParser:
     demo_nas_oanda_stop = sub.add_parser("demo-nas100-v2b-oanda-stop", help="Stop NAS100 OANDA practice demo")
     demo_nas_oanda_stop.add_argument("--output-root", default="")
     demo_nas_oanda_stop.set_defaults(func=cmd_demo_nas100_v2b_oanda_stop)
+
+    demo_nas_width_oanda = sub.add_parser(
+        "demo-nas100-v2b-normal-width-oanda",
+        help="NAS100 base V2B normal-width OANDA practice demo (account -006; --daemon)",
+    )
+    demo_nas_width_oanda.add_argument(
+        "--output-root", default="", help="Default: live/demo/nas100_v2b_normal_width_oanda"
+    )
+    demo_nas_width_oanda.add_argument("--oanda-config", default="")
+    demo_nas_width_oanda.add_argument("--daemon", action="store_true")
+    demo_nas_width_oanda.add_argument("--max-ticks", type=int, default=0)
+    demo_nas_width_oanda.set_defaults(func=cmd_demo_nas100_v2b_normal_width_oanda)
+
+    demo_nas_width_oanda_status = sub.add_parser(
+        "demo-nas100-v2b-normal-width-oanda-status",
+        help="Status of NAS100 base V2B normal-width OANDA practice demo",
+    )
+    demo_nas_width_oanda_status.add_argument("--output-root", default="")
+    demo_nas_width_oanda_status.set_defaults(func=cmd_demo_nas100_v2b_normal_width_oanda_status)
+
+    demo_nas_width_oanda_stop = sub.add_parser(
+        "demo-nas100-v2b-normal-width-oanda-stop",
+        help="Stop NAS100 base V2B normal-width OANDA practice demo",
+    )
+    demo_nas_width_oanda_stop.add_argument("--output-root", default="")
+    demo_nas_width_oanda_stop.set_defaults(func=cmd_demo_nas100_v2b_normal_width_oanda_stop)
 
     demo_spx_oanda = sub.add_parser(
         "demo-spx500-v2b-oanda",
@@ -2420,7 +2489,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_missed_promote_demo(
         "demo-us30-monday-or-oanda",
-        "US30 Monday OR M3_S3_R2 half-size OANDA",
+        "US30 Monday OR M3_S3_R2 fib70 continuation OANDA",
         cmd_demo_us30_monday_or_oanda,
         cmd_demo_us30_monday_or_oanda_status,
         cmd_demo_us30_monday_or_oanda_stop,
@@ -2618,12 +2687,36 @@ def cmd_demo_restart(args) -> int:
     return rc
 
 
+def cmd_demo_sync_pids(args) -> int:
+    from .demo.singleton import DEMO_DIR, sync_pid_registry
+
+    root = None
+    if args.book:
+        root = Path(args.book)
+        if not root.is_absolute() and not root.exists():
+            root = DEMO_DIR / args.book
+        root = root.resolve()
+    inv = sync_pid_registry(output_root=root, reason=str(args.reason or "demo-sync-pids"))
+    books = inv.get("books") or {}
+    print("synced %d books → %s" % (len(books), inv.get("path")))
+    for name, row in sorted(books.items()):
+        print(
+            "  %-42s pid=%s alive=%s account=%s"
+            % (name, row.get("pid"), row.get("alive"), row.get("account_id") or "-")
+        )
+    if inv.get("updated_meta"):
+        print("META updated:")
+        for p in inv["updated_meta"]:
+            print("  %s" % p)
+    return 0
+
+
 def _singleton_gate(args) -> Optional[int]:
     """Catch-all for ``demo-*`` runners: output-folder lock before any runner code runs."""
     name = getattr(getattr(args, "func", None), "__name__", "")
     if not name.startswith("cmd_demo_") or name.endswith(("_status", "_stop")):
         return None
-    if name in ("cmd_demo_singleton_audit", "cmd_demo_restart"):
+    if name in ("cmd_demo_singleton_audit", "cmd_demo_restart", "cmd_demo_sync_pids"):
         return None
     out = getattr(args, "output_root", "") or ""
     if not out:

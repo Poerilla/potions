@@ -106,10 +106,14 @@ python3 -m live.public_track_record.export_all --out-dir "$OUT_PUBLIC"
 python3 - <<PY
 from pathlib import Path
 banned = (
-    "usdjpy", "usd_jpy", "nas100", "asia-range", "asia_range",
-    "monday or", "monday_or", "s_3_1_3", "m2_s3_r1", "trail06",
+    "usdjpy", "usd_jpy", "nas100", "us30", "asia-range", "asia_range",
+    "monday", "opening range", "monday_or", "monday_or_breakout",
+    "monday_or_fib_continuation", "fib70", "fib700", "fib0.70", "fib_cont",
+    "m3_s3_r2", "s_3_1_3", "m2_s3_r1", "trail06",
     "oanda", "101-002", "potions", "breakout", "pyramid",
     "clean-break", "clean_break",
+    "normal-width", "normal_width", "or-width", "or_width",
+    "trailing-60", "s_1_1_1", "v2b", "v2b_scaleout",
     "size-normalized", "size normalized", "live size", "multi-lot",
     "micro-size", "micro fills", "lot-cash", "size-up", "size up",
     "scale-out", "point value", "spy", "n/s", "net/stress", "net-stress",
