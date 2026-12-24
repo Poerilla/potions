@@ -1,0 +1,12 @@
+potions: XAUUSD Hourly EMA400 + Daily P75 joint tape complete
+
+Hub: live/state/xauusd_hourly_ema400_daily_p75_joint
+Window: 2003-05-06 00:01:00-04:00 -> 2026-03-31 23:59:00-04:00
+Net: $538,122
+Stress DD: -$47,903
+N/S: 11.23
+Calmar: 0.33
+Exact independent required capital: $3,288
+Repo conservative independent capital: $94,604
+Existing netted convention capital: $74,784
+Research-only sidecar; no fresh Engine replay and no demo changes.

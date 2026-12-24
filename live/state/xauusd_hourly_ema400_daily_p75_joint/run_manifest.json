@@ -1,0 +1,15 @@
+{
+  "common_window": {
+    "end": "2026-03-31 23:59:00-04:00",
+    "start": "2003-05-06 00:01:00-04:00"
+  },
+  "created_at": "2026-12-24T17:10:39.599820+00:00",
+  "dsr_trial_id": "TRL-XAU-H1EMA400-D1P75-JOINT-20261224",
+  "inputs": {
+    "daily_audit": "live/state/daily_p75_range_v2b_fx_cfd_metals/audits/xauusd_all_year_S_3R/xauusd_all_year_S_3R/reports/MTM_AUDIT.md",
+    "ema_audit": "live/state/mtf_entry_research/ema300_lag_sensitivity/audits/xauusd_h1p75_E1_R0_ema400_lag/xauusd_h1p75_E1_R0_ema400_lag/reports/MTM_AUDIT.md",
+    "pair_board": "live/state/cfd_fx_m1_gold_basket_rerun/m1_ema400_lag/pairs/PAIRS.csv",
+    "pair_daily": "live/state/cfd_fx_m1_gold_basket_rerun/m1_ema400_lag/pairs/pairs/xauusd_daily_p75_daily.csv"
+  },
+  "no_fresh_engine_replay": true
+}
