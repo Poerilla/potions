@@ -1,0 +1,14 @@
+NAS100 clean-break immediate next-1m / P75 candle filter
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+                         filter    n  kept_frac  wins  losses  win_rate  net_usd   avg_net  net_lift_vs_base  avg_lift_vs_base
+                       baseline 1166   1.000000   150    1016  0.128645  9449.35  8.104074              0.00          0.000000
+              immediate_next_1m  370   0.317324    56     314  0.151351  4230.55 11.433919          -5218.80          3.329845
+          entry_range_ge_or_p75  351   0.301029    61     290  0.173789  5020.00 14.301994          -4429.35          6.197921
+           entry_body_ge_or_p75  465   0.398799    88     377  0.189247  7453.90 16.029892          -1995.45          7.925819
+        immediate_and_range_p75  117   0.100343    26      91  0.222222  2034.70 17.390598          -7414.65          9.286525
+         immediate_and_body_p75  134   0.114923    30     104  0.223881  1934.60 14.437313          -7514.75          6.333240
+immediate_and_range_or_body_p75  169   0.144940    32     137  0.189349  1280.95  7.579586          -8168.40         -0.524488
+
+Research only; historical diagnostic; no replay rerun or demo changes.

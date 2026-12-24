@@ -113,3 +113,42 @@ Era split:
 | keep_first_2m59s | pre_2024 | 455 | 47.8% | 61 | 13.4% | 3191.25 | 7.01 |
 
 Read: the first-2m59s filter improves win rate and average net, but cuts the book to 47.4% of campaigns and lowers total historical net by $5328.05. It is useful as a candidate defensive/quality lens, not as a standalone total-PnL improvement from this tape.
+
+## Immediate next-1m breakout with P75 candle filter
+
+Definitions tested:
+
+- OR completes at 09:45 NY. `immediate_next_1m` keeps first entries on the 09:45 one-minute candle only.
+- `entry_range_ge_or_p75` requires the first-entry candle high-low range to be at least the 75th percentile of the OR-building 1m candle ranges from 09:30-09:44.
+- `entry_body_ge_or_p75` is the same idea using candle body. These P75 values are causal at 09:45.
+
+| filter | n | kept | wins | losses | win rate | net | avg net | net lift | avg lift |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 1166 | 100.0% | 150 | 1016 | 12.9% | 9449.35 | 8.10 | 0.00 | 0.00 |
+| immediate_next_1m | 370 | 31.7% | 56 | 314 | 15.1% | 4230.55 | 11.43 | -5218.80 | 3.33 |
+| entry_range_ge_or_p75 | 351 | 30.1% | 61 | 290 | 17.4% | 5020.00 | 14.30 | -4429.35 | 6.20 |
+| entry_body_ge_or_p75 | 465 | 39.9% | 88 | 377 | 18.9% | 7453.90 | 16.03 | -1995.45 | 7.93 |
+| immediate_and_range_p75 | 117 | 10.0% | 26 | 91 | 22.2% | 2034.70 | 17.39 | -7414.65 | 9.29 |
+| immediate_and_body_p75 | 134 | 11.5% | 30 | 104 | 22.4% | 1934.60 | 14.44 | -7514.75 | 6.33 |
+| immediate_and_range_or_body_p75 | 169 | 14.5% | 32 | 137 | 18.9% | 1280.95 | 7.58 | -8168.40 | -0.52 |
+
+Era split:
+
+| filter | era | n | kept | wins | win rate | net | avg net |
+|---|---|---:|---:|---:|---:|---:|---:|
+| baseline | 2024_plus | 215 | 100.0% | 35 | 16.3% | 3052.75 | 14.20 |
+| immediate_next_1m | 2024_plus | 67 | 31.2% | 14 | 20.9% | 1923.35 | 28.71 |
+| entry_range_ge_or_p75 | 2024_plus | 63 | 29.3% | 15 | 23.8% | 1744.15 | 27.68 |
+| entry_body_ge_or_p75 | 2024_plus | 89 | 41.4% | 20 | 22.5% | 2630.05 | 29.55 |
+| immediate_and_range_p75 | 2024_plus | 22 | 10.2% | 8 | 36.4% | 1416.80 | 64.40 |
+| immediate_and_body_p75 | 2024_plus | 34 | 15.8% | 9 | 26.5% | 1114.65 | 32.78 |
+| immediate_and_range_or_body_p75 | 2024_plus | 34 | 15.8% | 9 | 26.5% | 1114.65 | 32.78 |
+| baseline | pre_2024 | 951 | 100.0% | 115 | 12.1% | 6396.60 | 6.73 |
+| immediate_next_1m | pre_2024 | 303 | 31.9% | 42 | 13.9% | 2307.20 | 7.61 |
+| entry_range_ge_or_p75 | pre_2024 | 288 | 30.3% | 46 | 16.0% | 3275.85 | 11.37 |
+| entry_body_ge_or_p75 | pre_2024 | 376 | 39.5% | 68 | 18.1% | 4823.85 | 12.83 |
+| immediate_and_range_p75 | pre_2024 | 95 | 10.0% | 18 | 18.9% | 617.90 | 6.50 |
+| immediate_and_body_p75 | pre_2024 | 100 | 10.5% | 21 | 21.0% | 819.95 | 8.20 |
+| immediate_and_range_or_body_p75 | pre_2024 | 135 | 14.2% | 23 | 17.0% | 166.30 | 1.23 |
+
+Read: requiring the breakout/first-entry candle to be the immediate next 1m candle after OR completion is historically constructive. Adding an OR-derived P75 range/body requirement is more selective but does not improve total historical net; range-P75 raises average per kept trade while discarding too many campaigns. Treat as a prospective research candidate only.
