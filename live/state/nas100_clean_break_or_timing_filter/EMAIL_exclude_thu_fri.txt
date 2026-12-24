@@ -1,0 +1,11 @@
+NAS100 clean-break exclude Thu/Fri performance
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+                  filter    n  kept_frac_of_all  kept_frac_of_parent  wins  losses  win_rate  net_usd   avg_net  net_lift_vs_baseline_all  avg_lift_vs_baseline_all
+       baseline_all_days 1166          1.000000             1.000000   150    1016  0.128645  9449.35  8.104074                      0.00                  0.000000
+    baseline_mon_tue_wed  717          0.614923             0.614923    98     619  0.136681  8018.60 11.183543                  -1430.75                  3.079469
+   body_p75_le8_all_days  321          0.275300             1.000000    63     258  0.196262  5101.35 15.892056                  -4348.00                  7.787982
+body_p75_le8_mon_tue_wed  205          0.175815             0.638629    44     161  0.214634  5112.45 24.938780                  -4336.90                 16.834707
+
+Research only; no replay rerun or demo changes.

@@ -228,3 +228,29 @@ Era split:
 | pre_2024 | Friday | 53 | 6 | 47 | 11.3% | -11.45 | -0.22 |
 
 Read: winner count is mostly Monday/Tuesday/Thursday, but net contribution is concentrated in **Monday**. The weakest weekday in this filtered subset is **Thursday**. Treat this as selection-conditioned; sample sizes are small by weekday.
+
+## Excluding Thursday and Friday
+
+Rule: keep Monday/Tuesday/Wednesday only. Shown for both full baseline and Body-P75 + entry <=8m subset.
+
+| filter | n | kept of all | kept of parent | wins | losses | win rate | net | avg net |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline_all_days | 1166 | 100.0% | 100.0% | 150 | 1016 | 12.9% | 9449.35 | 8.10 |
+| baseline_mon_tue_wed | 717 | 61.5% | 61.5% | 98 | 619 | 13.7% | 8018.60 | 11.18 |
+| body_p75_le8_all_days | 321 | 27.5% | 100.0% | 63 | 258 | 19.6% | 5101.35 | 15.89 |
+| body_p75_le8_mon_tue_wed | 205 | 17.6% | 63.9% | 44 | 161 | 21.5% | 5112.45 | 24.94 |
+
+Era split:
+
+| era | filter | n | kept of parent | wins | win rate | net | avg net |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2024_plus | baseline_all_days | 215 | 100.0% | 35 | 16.3% | 3052.75 | 14.20 |
+| 2024_plus | baseline_mon_tue_wed | 132 | 61.4% | 21 | 15.9% | 2079.35 | 15.75 |
+| 2024_plus | body_p75_le8_all_days | 69 | 100.0% | 15 | 21.7% | 2065.30 | 29.93 |
+| 2024_plus | body_p75_le8_mon_tue_wed | 46 | 66.7% | 11 | 23.9% | 2344.60 | 50.97 |
+| pre_2024 | baseline_all_days | 951 | 100.0% | 115 | 12.1% | 6396.60 | 6.73 |
+| pre_2024 | baseline_mon_tue_wed | 585 | 61.5% | 77 | 13.2% | 5939.25 | 10.15 |
+| pre_2024 | body_p75_le8_all_days | 252 | 100.0% | 48 | 19.0% | 3036.05 | 12.05 |
+| pre_2024 | body_p75_le8_mon_tue_wed | 159 | 63.1% | 33 | 20.8% | 2767.85 | 17.41 |
+
+Read: removing Thu/Fri modestly improves the full baseline average and strongly improves the Body-P75 <=8m subset by preserving almost all of its net while cutting weak Thu/Fri trades.
