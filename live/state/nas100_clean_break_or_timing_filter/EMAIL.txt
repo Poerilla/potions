@@ -1,0 +1,12 @@
+NAS100 clean-break OR timing diagnostic complete
+
+Hub: /home/tester/hsm/potions/live/state/nas100_clean_break_or_timing_filter
+
+Winner average delay after 09:45 OR completion: 8.0 min; median 2.0 min.
+Loser average delay: 9.2 min; median 3.0 min.
+
+Candidate: keep_005_010 n=192 net 3249.70 avg 16.93
+
+Research only / selection-conditioned; no replay rerun or demo change.
+
+Practical timing check: exclude_20_30 keeps 1111/1166 campaigns, win rate 13.4%, net $10002.80, +$553.45 vs baseline. Treat as selection-conditioned research candidate only.
