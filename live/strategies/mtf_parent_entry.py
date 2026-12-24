@@ -1,15 +1,17 @@
 """Research plugin: frozen HTF parent opportunity + LTF catalog entry.
 
-Hourly P75 parent is rebuilt from completed execution bars. Pattern events
-are read from a precomputed causal cache aligned to the same tape. Fills
-occur only after ``live_after_ts``. Research only; not wired to demos.
+Hourly P75 parent is rebuilt from completed execution bars. Optional
+``parent=daily_p75`` rebuilds NY-calendar daily bars from the same M1 tape
+and completes a day at 23:59 NY or on the next calendar-date jump. Pattern
+events are read from a precomputed causal cache aligned to the same tape.
+Fills occur only after ``live_after_ts``. Research only; not wired to demos.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -64,6 +66,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "opportunity_log": "",
             "lag_ma_kind": "ema",
             "lag_ma_n": 300,
+            "h1_ema_n": 100,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -75,6 +78,14 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._h_o = self._h_h = self._h_l = self._h_c = None
         self._h_v = 0.0
         self._h_last_ts = ""
+        self._entry_hour_key = None
+        self._entry_h_c = None
+        self._entry_h_last_ts = ""
+        self._h1_ema = None
+        self._h1_ema_n_seen = 0
+        self._h1_last_close = None
+        self._h1_last_complete_ts = ""
+        self._parent = str(self.config.get("parent") or "hourly_p75")
         self._range_seq = 0
         self._trades_this_range = 0
         self._opp_side = ""
@@ -92,7 +103,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._cache = None
         cache_path = str(self.config.get("pattern_cache") or "")
         pattern_id = str(self.config.get("pattern_id") or "")
-        if cache_path and pattern_id and pattern_id not in {"boundary_reclaim", "ema300_lag"}:
+        if cache_path and pattern_id and pattern_id not in {"boundary_reclaim", "ema300_lag", "h1_ema_lag"}:
             self._cache = {pattern_id: load_pattern_block(Path(cache_path), pattern_id)}
         self._log_path = str(self.config.get("opportunity_log") or "")
         if self._log_path:
@@ -139,11 +150,19 @@ class MtfParentEntryStrategy(StrategyPlugin):
         feat["hour_close"] = float(self._h_c)
         return feat
 
+    def _parent_bucket(self, ts: pd.Timestamp) -> Tuple[Any, bool]:
+        if self._parent == "daily_p75":
+            return ts.normalize(), bool(ts.hour == 23 and ts.minute == 59)
+        return ts.floor("h"), bool(ts.minute == 59)
+
     def _lag_ma_n(self) -> int:
         return int(self.config.get("lag_ma_n") or 300)
 
     def _lag_ma_kind(self) -> str:
         return str(self.config.get("lag_ma_kind") or "ema").lower()
+
+    def _h1_ema_n(self) -> int:
+        return int(self.config.get("h1_ema_n") or 100)
 
     def _update_ema300(self, close: float) -> None:
         n = self._lag_ma_n()
@@ -164,6 +183,39 @@ class MtfParentEntryStrategy(StrategyPlugin):
     def _ema300_ready(self) -> bool:
         return self._ema300_n >= self._lag_ma_n() and self._ema300 is not None
 
+    def _complete_entry_hour(self) -> None:
+        n = self._h1_ema_n()
+        close = float(self._entry_h_c)
+        self._h1_ema_n_seen += 1
+        alpha = 2.0 / (float(n) + 1.0)
+        if self._h1_ema is None:
+            self._h1_ema = close
+        else:
+            self._h1_ema = alpha * close + (1.0 - alpha) * float(self._h1_ema)
+        self._h1_last_close = close
+        self._h1_last_complete_ts = str(self._entry_h_last_ts)
+
+    def _update_entry_hour(self, ts: pd.Timestamp, bar: Bar) -> None:
+        hour_key = ts.floor("h")
+        if self._entry_hour_key is None:
+            self._entry_hour_key = hour_key
+            self._entry_h_c = float(bar.close)
+            self._entry_h_last_ts = str(bar.ts)
+        elif hour_key != self._entry_hour_key:
+            self._complete_entry_hour()
+            self._entry_hour_key = hour_key
+            self._entry_h_c = float(bar.close)
+            self._entry_h_last_ts = str(bar.ts)
+        else:
+            self._entry_h_c = float(bar.close)
+            self._entry_h_last_ts = str(bar.ts)
+        if ts.minute == 59 and self._entry_hour_key == hour_key:
+            self._complete_entry_hour()
+            self._entry_hour_key = None
+
+    def _h1_ema_ready(self) -> bool:
+        return self._h1_ema_n_seen >= self._h1_ema_n() and self._h1_ema is not None and self._h1_last_close is not None
+
     def on_bar_close(self, bar: Bar, context: StrategyContext) -> StrategyActions:
         if bar.timeframe != str(self.config["exec_timeframe"]) or not bar.complete:
             return StrategyActions.empty()
@@ -174,7 +226,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             ts = ts.tz_localize(NY)
         else:
             ts = ts.tz_convert(NY)
-        hour_key = ts.floor("h")
+        self._update_entry_hour(ts, bar)
+        hour_key, bar_done = self._parent_bucket(ts)
         completed = None
         if self._hour_key is None:
             self._hour_key = hour_key
@@ -193,8 +246,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._h_c = float(bar.close)
             self._h_v += float(bar.volume or 0.0)
             self._h_last_ts = str(bar.ts)
-        # Left-labeled hour is complete when the :59 minute closes, or on hour jump above.
-        if completed is None and ts.minute == 59 and self._hour_key == hour_key:
+        # Hourly: complete at :59 or hour jump. Daily: complete at 23:59 NY or date jump.
+        if completed is None and bar_done and self._hour_key == hour_key:
             completed = self._complete_hour(bar)
             self._hour_key = None
 
@@ -237,7 +290,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
                 return StrategyActions([], cancels, [], [], [])
             return StrategyActions.empty()
 
-        # Arm parent opportunity on completed H1 breakout.
+        # Arm parent opportunity on completed parent-bar breakout.
         if completed is not None and self._rng_hi is not None and self._rng_lo is not None and not self._opp_side:
             sides = str(self.config.get("sides") or "both")
             long_bo = bool(completed.get("long_bo")) and sides in {"long", "both"}
@@ -266,7 +319,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
                         risk_model=self.config.get("risk_model"),
                         stop=self._orig_stop,
                         target=self._orig_target,
-                        reason="h1_breakout",
+                        reason="d1_breakout" if self._parent == "daily_p75" else "h1_breakout",
                     )
                     if str(self.config.get("entry_model")) == "E0":
                         return self._submit_e0(bar, context, cancels)
@@ -328,7 +381,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
         stop_ltf = None
         retest = None
         trigger = None
-        if pattern_id == "ema300_lag":
+        if pattern_id in {"ema300_lag", "h1_ema_lag"}:
             if self._lag_wait_closed:
                 return StrategyActions.empty()
             stop = float(self._orig_stop)
@@ -349,9 +402,14 @@ class MtfParentEntryStrategy(StrategyPlugin):
                     reason="stop_before_entry" if abort_stop else "target_before_entry",
                 )
                 return StrategyActions.empty()
-            if not self._ema300_ready():
-                return StrategyActions.empty()
-            lagged = float(bar.close) < float(self._ema300) if side == "long" else float(bar.close) > float(self._ema300)
+            if pattern_id == "h1_ema_lag":
+                if not self._h1_ema_ready():
+                    return StrategyActions.empty()
+                lagged = float(self._h1_last_close) < float(self._h1_ema) if side == "long" else float(self._h1_last_close) > float(self._h1_ema)
+            else:
+                if not self._ema300_ready():
+                    return StrategyActions.empty()
+                lagged = float(bar.close) < float(self._ema300) if side == "long" else float(bar.close) > float(self._ema300)
             if not lagged:
                 return StrategyActions.empty()
             long_sig = side == "long"

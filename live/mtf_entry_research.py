@@ -3,6 +3,7 @@
 Research only. Engine+PaperBroker executions. No demo or funding changes.
 
   python -m live.mtf_entry_research --pilot xauusd_hourly_p75 --email
+  python -m live.mtf_entry_research --pilot xauusd_daily_p75 --email
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from .verification import QuietPaperVerificationProvider
 
 REPO = Path(__file__).resolve().parents[1]
 HUB = REPO / "live" / "state" / "mtf_entry_research"
+DAILY_HUB = HUB / "daily_p75"
 DSR = REPO / "data" / "validation" / "dsr_trial_ledger.csv"
 NY = "America/New_York"
 REFRESH = "2024-01-01"
@@ -43,6 +45,25 @@ KA_TRADES = 874
 KA_NET = 174310.6
 KA_STRESS = -22957.9
 KA_NS = 7.59
+M1_END = "2026-03-31"
+DAILY_FILES = {
+    "XAUUSD": REPO / "fx" / "xauusd_daily.csv",
+    "XAGUSD": REPO / "fx" / "xagusd_daily.csv",
+    "NAS100": REPO / "fx" / "nas100_daily.csv",
+    "SPX500": REPO / "fx" / "spx500_daily.csv",
+    "US30": REPO / "fx" / "us30_daily.csv",
+    "GBPUSD": REPO / "fx" / "gbpusd_daily.csv",
+    "EURUSD": REPO / "fx" / "eurusd_daily.csv",
+    "USDJPY": REPO / "fx" / "usdjpy_daily.csv",
+    "AUDJPY": REPO / "fx" / "audjpy_daily.csv",
+    "6J": REPO / "fx" / "6j_daily.csv",
+    "NQ": REPO / "nq" / "nq_daily.csv",
+    "MNQ": REPO / "mnq" / "mnq_daily.csv",
+    "ES": REPO / "es" / "es_daily.csv",
+    "MES": REPO / "mes" / "mes_daily.csv",
+    "YM": REPO / "ym" / "ym_daily.csv",
+    "MYM": REPO / "mym" / "mym_daily.csv",
+}
 
 E2 = {
     "fvg_retest",
@@ -208,6 +229,75 @@ def inventory_universe() -> pd.DataFrame:
     return df
 
 
+def update_job_ledger(daily_status: str = "queued") -> None:
+    path = HUB / "JOB_LEDGER.csv"
+    if not path.exists():
+        write_job_ledger_seed()
+    df = pd.read_csv(path)
+    df.loc[df["status"] == "pass1_xauusd_pilot", "status"] = "pass1_complete"
+    df.loc[df["job"] == "daily_p75", "status"] = daily_status
+    df.loc[df["job"] == "daily_p75", "instrument"] = "XAUUSD"
+    df.to_csv(path, index=False)
+
+
+def write_daily_preflight() -> None:
+    DAILY_HUB.mkdir(parents=True, exist_ok=True)
+    text = """# MTF daily P75 preflight
+
+Research only. No live, demo, daemon, or funding changes.
+
+## Fixed economic contract
+
+- Parent family: XAUUSD daily P75 both cap1 `S_0_1_0`.
+- Parent range, breakout direction, cap, and original 1.0R target geometry stay frozen.
+- LTF entries replace only the entry mechanism. No new partial exits, trailing stops, or break-even rules.
+- Canonical catalog parameters. No parameter optimization.
+- Primary comparison: matched parent-opportunity expectancy versus minute E0.
+- 2024+ refresh is selection-conditioned.
+
+## Data contract
+
+- Daily known-answer uses banked `fx/xauusd_daily.csv` clipped to the M1 tape end `2026-03-31`.
+- Alternative entries execute on verified XAUUSD 1m bars through `2026-03-31 23:59 NY`.
+- NY-calendar M1 aggregation matches the banked daily OHLC on the overlapping sample (high/low exact; one open/close mismatch < $0.30).
+- Volume tools require non-zero session volume.
+
+## Dependency timeline
+
+```text
+M1 bar close -> D1 complete at 23:59 NY or on NY calendar-date jump
+-> P75 / breakout known at D1 completion
+-> LTF pattern known at its completed M1 close
+-> order live_after_ts = confirming bar ts
+-> earliest fill on a later M1 bar
+```
+
+## Validation
+
+1. Reproduce the clipped daily Engine KA before ranking catalog rows.
+2. Minute E0 is the execution baseline for LTF comparisons.
+3. Causality: fills strictly after live_after_ts.
+4. Record every attempted configuration, including failures.
+5. Do not claim untouched validation from 2024+.
+"""
+    (DAILY_HUB / "PREFLIGHT.md").write_text(text, encoding="utf-8")
+    (DAILY_HUB / "run_manifest.json").write_text(
+        json.dumps(
+            {
+                "family": "mtf_entry_research",
+                "job": "xauusd_daily_p75",
+                "parent": "daily_p75",
+                "book": "S_0_1_0 both cap1",
+                "m1_end": M1_END,
+                "refresh": REFRESH,
+                "research_only": True,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def write_job_ledger_seed() -> None:
     families = [
         ("hourly_p75", "pass0_registry"),
@@ -358,7 +448,7 @@ def _run_m1_config(payload: Dict) -> Dict:
         units=units,
         instrument=symbol,
         notes="MTF parent entry Engine+PaperBroker M1",
-        output_root=HUB / "audits" / sid,
+        output_root=Path(payload.get("audit_root") or (HUB / "audits")) / sid,
         fee_per_unit=float(payload["fee"]),
     )
     causal = causality_check(state_root)
@@ -391,6 +481,8 @@ def _run_m1_config(payload: Dict) -> Dict:
         "pattern_id": payload["config"].get("pattern_id"),
         "entry_model": payload["config"].get("entry_model"),
         "risk_model": payload["config"].get("risk_model"),
+        "h1_ema_n": payload["config"].get("h1_ema_n"),
+        "lag_ma_n": payload["config"].get("lag_ma_n"),
         "trades": entries,
         "units": int(audit.units),
         "net_usd": float(audit.net_usd),
@@ -422,15 +514,15 @@ def _run_m1_config(payload: Dict) -> Dict:
     return row
 
 
-def planned_pilot_configs(cache: Path, screen: str = "full") -> List[Dict]:
+def planned_pilot_configs(cache: Path, screen: str = "full", parent: str = "hourly_p75", tick: float = 0.05) -> List[Dict]:
     configs = []
     base = {
-        "parent": "hourly_p75",
+        "parent": parent,
         "exec_timeframe": "1m",
         "sides": "both",
         "max_trades_per_range": 1,
         "qty": 1,
-        "tick": 0.05,
+        "tick": tick,
         "pattern_cache": str(cache),
     }
     configs.append({**base, "pattern_id": "", "entry_model": "E0", "risk_model": "R0"})
@@ -503,11 +595,261 @@ def run_pilot(workers: int = 2, screen: str = "e1r0") -> List[Dict]:
     return results
 
 
-def _write_progress(results: List[Dict], total: int) -> None:
-    (HUB / "PROGRESS.json").write_text(
+def _write_progress(results: List[Dict], total: int, path: Optional[Path] = None) -> None:
+    dest = path or (HUB / "PROGRESS.json")
+    dest.write_text(
         json.dumps({"done": len(results), "total": total, "latest": results[-1] if results else {}}, indent=2, default=str),
         encoding="utf-8",
     )
+
+
+def load_daily_bars(symbol: str, end_date: str = M1_END) -> Tuple[List[Bar], List[AuditBar], str]:
+    path = Path(DAILY_FILES[symbol])
+    df = pd.read_csv(path)
+    df["date"] = pd.to_datetime(df["date"])
+    df = df.sort_values("date").drop_duplicates(subset=["date"], keep="last")
+    df = df[df["date"] <= pd.Timestamp(end_date)]
+    bars: List[Bar] = []
+    for _, r in df.iterrows():
+        ts = pd.Timestamp(r["date"]).tz_localize(NY).isoformat()
+        bars.append(
+            Bar(
+                instrument=symbol,
+                timeframe="1d",
+                ts=ts,
+                open=float(r["open"]),
+                high=float(r["high"]),
+                low=float(r["low"]),
+                close=float(r["close"]),
+                volume=float(r.get("volume", 0.0) or 0.0),
+                complete=True,
+                source=str(path),
+            )
+        )
+    abars = [AuditBar(ts=b.ts, open=b.open, high=b.high, low=b.low, close=b.close) for b in bars]
+    return bars, abars, str(path)
+
+
+def run_daily_ka(symbol: str = "XAUUSD") -> Dict:
+    spec = next(row for row in UNIVERSE if row["symbol"] == symbol)
+    bars, abars, source = load_daily_bars(symbol)
+    sid = f"{symbol.lower()}_d1p75_ka_both_cap1"
+    state_root = DAILY_HUB / "states" / sid
+    metrics_path = state_root / "metrics.json"
+    if metrics_path.exists():
+        return json.loads(metrics_path.read_text(encoding="utf-8"))
+    if state_root.exists():
+        shutil.rmtree(state_root)
+    state_root.mkdir(parents=True, exist_ok=True)
+    store = FlatFileStore(state_root, defer_table_writes=True)
+    store.ensure()
+    inst = StrategyInstance(
+        strategy_id=sid,
+        strategy_type="daily_p75_retest_limit",
+        version="v1",
+        instrument=symbol,
+        broker_instrument=symbol,
+        account_mode="paper",
+        enabled=True,
+        timeframes="1d",
+        max_contracts=1,
+        max_open_orders=16,
+        config_json=json.dumps(
+            {
+                "timeframe": "1d",
+                "atr_len": 14,
+                "atr_mult": 3.0,
+                "min_legs": 10,
+                "fixed_p75_atr": 0.0,
+                "after_march": False,
+                "long_only": False,
+                "sides": "both",
+                "tp1_qty": 0,
+                "tp2_qty": 1,
+                "runner_qty": 0,
+                "tp1_r": 0.5,
+                "tp2_r": 1.0,
+                "runner_r": 3.0,
+                "max_trades_per_range": 1,
+                "stop_r": 1.0,
+            },
+            sort_keys=True,
+        ),
+    )
+    store.write_table("strategy_instances", [as_row(inst)])
+    tick = float(spec["tick"])
+    spread = SpreadModel(
+        rth_half_spread_ticks=0.5,
+        eth_half_spread_ticks=1.0,
+        open_widen_half_spread_ticks=1.0,
+        low_volume_threshold=0.0,
+        low_volume_multiplier=1.0,
+        tick_size=tick,
+    )
+    engine = Engine(
+        store=store,
+        persist_bars=False,
+        persist_health=False,
+        slippage_ticks=1.0,
+        spread_model=spread,
+        directional_adverse_path=True,
+        tick_size={symbol: tick},
+        notification_sink=NullNotificationSink(),
+        verification_provider=QuietPaperVerificationProvider(),
+        emit_order_alerts=False,
+        broker_log_events=False,
+        broker_persist_modifications=False,
+    )
+    for b in bars:
+        engine.process_bar(b)
+    if hasattr(engine.broker, "flush_state"):
+        engine.broker.flush_state()
+    store.flush_tables()
+    fills_path = state_root / "fills.csv"
+    last = bars[-1]
+    units = units_from_live_fills(fills_path, sid, mark_open_ts=last.ts, mark_open_price=last.close)
+    audit = audit_units(
+        name=sid,
+        slug=sid,
+        source=fills_path,
+        bar_source=Path(source),
+        bars=abars,
+        units=units,
+        instrument=symbol,
+        notes="MTF daily P75 retest-limit KA Engine+PaperBroker",
+        output_root=DAILY_HUB / "audits" / sid,
+        fee_per_unit=float(spec["fee"]),
+    )
+    causal = causality_check(state_root)
+    entries = 0
+    if fills_path.exists():
+        fills = pd.read_csv(fills_path)
+        if not fills.empty and "reason" in fills.columns:
+            entries = int((fills["reason"] == "entry").sum())
+    row = {
+        "strategy_id": sid,
+        "symbol": symbol,
+        "trades": entries,
+        "units": int(audit.units),
+        "net_usd": float(audit.net_usd),
+        "stress_dd_usd": float(audit.intrabar_mtm_dd_usd),
+        "close_mtm_dd_usd": float(audit.close_mtm_dd_usd),
+        "ns": _ns(float(audit.net_usd), float(audit.intrabar_mtm_dd_usd)),
+        "causality_violations": causal["violations"],
+        "n_bars": len(bars),
+        "replay_end": last.ts,
+        "source": source,
+        "status": "complete",
+    }
+    metrics_path.write_text(json.dumps(row, indent=2), encoding="utf-8")
+    (DAILY_HUB / "DAILY_KA.json").write_text(json.dumps(row, indent=2), encoding="utf-8")
+    log_run(
+        run_class="broker_like",
+        variant_slug=sid,
+        instrument=symbol,
+        hub_path=str(state_root),
+        net_usd=row["net_usd"],
+        stress_dd_usd=row["stress_dd_usd"],
+        close_mtm_dd_usd=row["close_mtm_dd_usd"],
+        ns=row["ns"],
+        trades=row["trades"],
+        notes="mtf_entry_research daily KA",
+        meta=row,
+    )
+    return row
+
+
+def run_daily_pilot(workers: int = 1, screen: str = "e1r0") -> List[Dict]:
+    spec = UNIVERSE[0]
+    m1_path = Path(spec["m1"])
+    cache = cache_path(HUB, "XAUUSD", "1m")
+    if not cache_ready(cache):
+        m1 = load_m1_csv(m1_path)
+        print("building pattern cache", cache, "bars", len(m1), flush=True)
+        write_pattern_cache(cache, m1, metal=True, progress=lambda msg: print(msg, flush=True))
+        print("pattern cache ready", cache, flush=True)
+        del m1
+    configs = planned_pilot_configs(cache, screen=screen, parent="daily_p75", tick=float(spec["tick"]))
+    payloads = []
+    for cfg in configs:
+        sid = f"xauusd_d1p75_{cfg['entry_model']}_{cfg['risk_model']}_{cfg['pattern_id'] or 'original'}"
+        cfg = dict(cfg)
+        cfg["opportunity_log"] = str(DAILY_HUB / "opps" / f"{sid}.csv")
+        payloads.append(
+            {
+                "symbol": "XAUUSD",
+                "sid": sid,
+                "state_root": str(DAILY_HUB / "states" / sid),
+                "m1": str(m1_path),
+                "tick": spec["tick"],
+                "fee": spec["fee"],
+                "config": cfg,
+                "audit_root": str(DAILY_HUB / "audits"),
+            }
+        )
+    pd.DataFrame([{"sid": p["sid"], **p["config"], "status": "queued"} for p in payloads]).to_csv(
+        DAILY_HUB / "PILOT_MATRIX.csv", index=False
+    )
+    results = []
+    progress_path = DAILY_HUB / "PROGRESS.json"
+    if workers <= 1:
+        for payload in payloads:
+            try:
+                row = _run_m1_config(payload)
+                results.append(row)
+                print("done", payload["sid"], row.get("trades"), row.get("net_usd"), row.get("ns"), flush=True)
+            except Exception as exc:
+                results.append({"strategy_id": payload["sid"], "status": "failed", "error": repr(exc)})
+                print("failed", payload["sid"], repr(exc), flush=True)
+            _write_progress(results, len(payloads), progress_path)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(_run_m1_config, p): p["sid"] for p in payloads}
+            for fut in as_completed(futs):
+                sid = futs[fut]
+                try:
+                    row = fut.result()
+                    results.append(row)
+                    print("done", sid, row.get("trades"), row.get("net_usd"), row.get("ns"), flush=True)
+                except Exception as exc:
+                    results.append({"strategy_id": sid, "status": "failed", "error": repr(exc), "trace": traceback.format_exc()[-1500:]})
+                    print("failed", sid, repr(exc), flush=True)
+                _write_progress(results, len(payloads), progress_path)
+    pd.DataFrame(results).to_csv(DAILY_HUB / "PILOT_RESULTS.csv", index=False)
+    return results
+
+
+def write_daily_reports(ka: Dict, results: List[Dict], trial_id: str) -> str:
+    e0 = next((r for r in results if r.get("entry_model") == "E0"), {})
+    ranked = [r for r in results if r.get("status") == "complete"]
+    ranked = sorted(ranked, key=lambda r: float(r.get("exp_per_opp") or -1e18), reverse=True)
+    lines = [
+        "# MTF entry research — XAUUSD daily P75 M1 catalog",
+        "",
+        "Research only. No demo change.",
+        "",
+        f"Daily Engine KA: trades {ka.get('trades')} net {ka.get('net_usd')} stress {ka.get('stress_dd_usd')} N/S {ka.get('ns')}.",
+        f"Minute E0: trades {e0.get('trades')} net {e0.get('net_usd')} stress {e0.get('stress_dd_usd')} N/S {e0.get('ns')} exp/opp {e0.get('exp_per_opp')}.",
+        "",
+        "2024+ refresh is selection-conditioned.",
+        "",
+        "| Config | Pattern | Entry | Risk | Trades | Opps | Net | Stress | N/S | Exp/opp | Refresh |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for r in ranked[:25]:
+        lines.append(
+            "| {strategy_id} | {pattern_id} | {entry_model} | {risk_model} | {trades} | {parent_opportunities} | {net_usd:.1f} | {stress_dd_usd:.1f} | {ns:.2f} | {exp_per_opp:.2f} | {refresh_net_usd:.1f} |".format(
+                **{k: (r.get(k) if r.get(k) is not None else "") for k in r}
+            )
+        )
+    stance = "BASELINE RETAIN until a catalog entry beats minute E0 on opportunity expectancy, N/S, and refresh."
+    if e0 and ranked and ranked[0].get("entry_model") != "E0" and float(ranked[0].get("exp_per_opp") or 0) > float(e0.get("exp_per_opp") or 0) and float(ranked[0].get("ns") or 0) > float(e0.get("ns") or 0):
+        stance = "RESEARCH CANDIDATE only. Best daily row beats minute E0 on exp/opp and N/S; still unpromoted pending remaining families, nulls, and frozen transfer."
+    lines.extend(["", f"Stance: {stance}", f"DSR {trial_id}", f"Hub: {DAILY_HUB}"])
+    report = "\n".join(lines) + "\n"
+    (DAILY_HUB / "SUMMARY.md").write_text(report, encoding="utf-8")
+    (DAILY_HUB / "EMAIL.txt").write_text(report, encoding="utf-8")
+    return report
 
 
 def write_reports(ka: Dict, results: List[Dict], trial_id: str) -> str:
@@ -544,6 +886,53 @@ def write_reports(ka: Dict, results: List[Dict], trial_id: str) -> str:
     return report
 
 
+def main_daily(args: argparse.Namespace) -> None:
+    DAILY_HUB.mkdir(parents=True, exist_ok=True)
+    write_daily_preflight()
+    update_job_ledger("running_xauusd")
+    trial_id = f"TRL-MTF-ENTRY-XAUUSD-D1P75-{pd.Timestamp.utcnow().strftime('%Y%m%d%H%M%S')}"
+    append_dsr(
+        trial_id,
+        "XAUUSD daily P75 both cap1 catalog LTF entries on M1; E0/E1 R0; daily KA clipped to 2026-03-31; remaining instruments after XAUUSD",
+    )
+    rid = begin_run(
+        run_class="sweep",
+        variant_slug="mtf_entry_xauusd_daily_p75",
+        instrument="XAUUSD",
+        hub_path=str(DAILY_HUB),
+        dsr_trial_id=trial_id,
+        meta={"pilot": args.pilot, "patterns": PASS1_PATTERNS, "parent": "daily_p75"},
+    )
+    try:
+        ka = run_daily_ka("XAUUSD")
+        print("daily KA", ka.get("trades"), ka.get("net_usd"), ka.get("stress_dd_usd"), ka.get("ns"), flush=True)
+        if args.ka_only:
+            complete_run(rid, net_usd=float(ka.get("net_usd") or 0), stress_dd_usd=float(ka.get("stress_dd_usd") or 0), ns=float(ka.get("ns") or 0), trades=int(ka.get("trades") or 0))
+            print(json.dumps(ka, indent=2, default=str))
+            return
+        results = run_daily_pilot(workers=max(1, args.workers), screen=args.screen)
+        report = write_daily_reports(ka, results, trial_id)
+        mark_dsr(trial_id)
+        e0 = next((r for r in results if r.get("entry_model") == "E0"), {})
+        complete_run(
+            rid,
+            net_usd=float(e0.get("net_usd") or 0),
+            stress_dd_usd=float(e0.get("stress_dd_usd") or 0),
+            ns=float(e0.get("ns") or 0),
+            trades=int(e0.get("trades") or 0),
+        )
+        (DAILY_HUB / "RUN_COMPLETE.json").write_text(json.dumps({"complete": True, "n": len(results), "trial_id": trial_id}, indent=2), encoding="utf-8")
+        update_job_ledger("xauusd_complete")
+        if args.email:
+            send_job_email("potions: MTF entry XAUUSD daily P75 complete", report)
+        print(report)
+    except Exception:
+        fail_run(rid, notes=traceback.format_exc()[-2000:])
+        if args.email:
+            send_job_email("potions: MTF entry daily P75 crashed", traceback.format_exc()[-2500:])
+        raise
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--pilot", default="xauusd_hourly_p75")
@@ -556,6 +945,11 @@ def main(argv: Optional[List[str]] = None) -> None:
     args = parser.parse_args(argv)
 
     HUB.mkdir(parents=True, exist_ok=True)
+    if args.pilot == "xauusd_daily_p75":
+        main_daily(args)
+        return
+    if args.pilot != "xauusd_hourly_p75":
+        raise SystemExit(f"unknown pilot {args.pilot}")
     write_preflight()
     write_entry_registry(HUB / "ENTRY_PATTERN_REGISTRY.csv")
     write_entry_registry(REPO / "data" / "docs" / "hp_catalog" / "ENTRY_PATTERN_REGISTRY.csv")

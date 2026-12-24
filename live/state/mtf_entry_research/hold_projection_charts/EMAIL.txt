@@ -1,0 +1,11 @@
+XAUUSD P75 hold-time projection charts
+
+Hub: /home/tester/hsm/potions/live/state/mtf_entry_research/hold_projection_charts
+
+Average/median hold times:
+- daily_p75 winner: n=24, avg=466.40h (19.43d), median=225.53h (9.40d)
+- daily_p75 loser: n=26, avg=512.78h (21.37d), median=357.20h (14.88d)
+- hourly_p75 winner: n=436, avg=50.82h (2.12d), median=26.42h (1.10d)
+- hourly_p75 loser: n=344, avg=49.70h (2.07d), median=23.30h (0.97d)
+
+Attached charts use causal rolling medians at entry time for projected TP/SL rays. 47 daily charts + 53 hourly random charts = 100 total.
