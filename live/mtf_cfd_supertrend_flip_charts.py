@@ -1,7 +1,7 @@
 """All NAS100 daily-P75 SuperTrend-flip trade charts.
 
-Each PNG shows the causal daily P75 range, M1 SuperTrend ATR10 x 3.0, the
-SuperTrend flip, entry/exit, and the R0 stop/target.
+Each PNG shows the causal daily P75 range, completed H1 SuperTrend ATR20 x 3.0,
+the M1 SuperTrend flip that filled the book, entry/exit, and the R0 stop/target.
 
   python -m live.mtf_cfd_supertrend_flip_charts --email
 """
@@ -36,11 +36,12 @@ SID = "nas100_d1p75_E1_R0_supertrend_flip"
 OPPS = HUB / "opps" / f"{SID}.csv"
 UNIT_FILLS = HUB / "audits" / SID / SID / "unit_fills.csv"
 M1_PATH = REPO / "fx" / "nas100_1m.csv"
-DEFAULT_OUT = HUB / "supertrend_flip_charts"
+DEFAULT_OUT = HUB / "supertrend_flip_charts_h1"
 NY = "America/New_York"
 POINT_VALUE = 1.0
-ST_N = 10
+ST_N = 20
 ST_MULT = 3.0
+ST_TF = "H1"
 
 
 def load_trades() -> pd.DataFrame:
@@ -124,18 +125,31 @@ def load_trades() -> pd.DataFrame:
     return trades
 
 
-def add_supertrend(m1: pd.DataFrame) -> pd.DataFrame:
-    out = m1.copy()
-    st, direction = supertrend(out["high"], out["low"], out["close"], ST_N, ST_MULT)
-    out["st"] = st
-    out["st_dir"] = direction
-    return out
+def build_h1_supertrend(m1: pd.DataFrame) -> pd.DataFrame:
+    grouped = m1.resample("60min", label="left", closed="left")
+    h1 = pd.DataFrame(
+        {
+            "open": grouped["open"].first(),
+            "high": grouped["high"].max(),
+            "low": grouped["low"].min(),
+            "close": grouped["close"].last(),
+            "volume": grouped["volume"].sum(),
+        }
+    ).dropna(subset=["open", "high", "low", "close"])
+    st, direction = supertrend(h1["high"], h1["low"], h1["close"], ST_N, ST_MULT)
+    h1["st"] = st
+    h1["st_dir"] = direction
+    h1["flip_long"] = (h1["st_dir"] > 0) & (h1["st_dir"].shift(1) < 0)
+    h1["flip_short"] = (h1["st_dir"] < 0) & (h1["st_dir"].shift(1) > 0)
+    # Left-labeled H1 is known only when the hour completes.
+    h1["known_at"] = h1.index + pd.Timedelta(hours=1)
+    return h1
 
 
 def _display_frame(m1: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, force_1m: bool = False) -> Tuple[pd.DataFrame, int]:
     window = m1.loc[start:end].copy()
     n = len(window)
-    cols = ["open", "high", "low", "close", "volume", "st", "st_dir"]
+    cols = ["open", "high", "low", "close", "volume"]
     if force_1m or n <= 1080:
         return window[cols], 1
     if n <= 4200:
@@ -154,21 +168,39 @@ def _display_frame(m1: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, for
             "low": grouped["low"].min(),
             "close": grouped["close"].last(),
             "volume": grouped["volume"].sum(),
-            "st": grouped["st"].last(),
-            "st_dir": grouped["st_dir"].last(),
         }
     ).dropna(subset=["open", "high", "low", "close"])
     return out, minutes
 
 
-def _plot_supertrend(ax, df: pd.DataFrame) -> None:
-    bull = df["st"].where(df["st_dir"] > 0)
-    bear = df["st"].where(df["st_dir"] < 0)
-    ax.step(df.index, bull, where="post", color="#009c5b", linewidth=1.35, label="SuperTrend bull", zorder=6)
-    ax.step(df.index, bear, where="post", color="#d62728", linewidth=1.35, label="SuperTrend bear", zorder=6)
+def add_m1_supertrend(m1: pd.DataFrame) -> pd.DataFrame:
+    out = m1.copy()
+    st, direction = supertrend(out["high"], out["low"], out["close"], 10, 3.0)
+    out["st"] = st
+    out["st_dir"] = direction
+    return out
 
 
-def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
+def _h1_window(h1: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    known = h1["known_at"]
+    in_win = h1.loc[(known >= start) & (known <= end)]
+    before = h1.loc[known < start].tail(1)
+    if before.empty:
+        return in_win.copy()
+    return pd.concat([before, in_win])
+
+
+def _plot_supertrend(ax, h1: pd.DataFrame) -> None:
+    if h1.empty:
+        return
+    idx = pd.DatetimeIndex(h1["known_at"])
+    bull = pd.Series(h1["st"].where(h1["st_dir"] > 0).to_numpy(), index=idx)
+    bear = pd.Series(h1["st"].where(h1["st_dir"] < 0).to_numpy(), index=idx)
+    ax.step(bull.index, bull, where="post", color="#009c5b", linewidth=1.55, label="H1 SuperTrend bull", zorder=6)
+    ax.step(bear.index, bear, where="post", color="#d62728", linewidth=1.55, label="H1 SuperTrend bear", zorder=6)
+
+
+def plot_trade(m1: pd.DataFrame, h1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
     pad_before = pd.Timedelta(hours=2)
     pad_after = pd.Timedelta(minutes=45)
     start_anchors = [_ts(rec["arm_ts"]), _ts(rec["entry_ts"])]
@@ -192,7 +224,8 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
     )
     width_days = (minutes / (24.0 * 60.0)) * 0.72
     plot_fx_candles(ax, df, width_days=width_days)
-    _plot_supertrend(ax, df)
+    h1_win = _h1_window(h1, start, end)
+    _plot_supertrend(ax, h1_win)
 
     rng_lo = float(rec["rng_lo"])
     rng_hi = float(rec["rng_hi"])
@@ -210,12 +243,28 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
     is_long = rec["side"] == "long"
     color = "#006dce" if is_long else "#7b3fb2"
     signal_ts = rec["submit_ts"] if pd.notna(rec.get("submit_ts")) else None
+    flip_col = "flip_long" if is_long else "flip_short"
+    entry_ts = _ts(rec["entry_ts"])
+    prior = h1[(h1[flip_col].fillna(False)) & (h1["known_at"] <= entry_ts)]
+    flips = prior.tail(1)
     if signal_ts is not None and _ts(signal_ts) in m1.index:
         sig_px = float(m1.loc[_ts(signal_ts), "close"])
-        ax.scatter([_ts(signal_ts)], [sig_px], marker="D", s=70, color=color, zorder=10, label="SuperTrend flip")
-        st_px = m1.loc[_ts(signal_ts), "st"]
+        ax.scatter([_ts(signal_ts)], [sig_px], marker="D", s=70, color=color, zorder=10, label="M1 SuperTrend flip")
+        st_px = m1.loc[_ts(signal_ts), "st"] if "st" in m1.columns else np.nan
         if pd.notna(st_px):
             ax.scatter([_ts(signal_ts)], [float(st_px)], marker="_", s=180, color=color, zorder=10, label="Flip SuperTrend")
+    if not flips.empty and start <= _ts(flips.iloc[0]["known_at"]) <= end:
+        ax.scatter(
+            list(flips["known_at"]),
+            list(flips["close"]),
+            marker="D",
+            s=46,
+            facecolors="none",
+            edgecolors=color,
+            linewidths=1.2,
+            zorder=10,
+            label="H1 SuperTrend flip",
+        )
     ax.scatter(
         [_ts(rec["entry_ts"])],
         [float(rec["entry_price"])],
@@ -257,7 +306,7 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
 
     tf = "1m" if minutes == 1 else "%dm" % minutes
     ax.set_title(
-        "NAS100 daily P75 + M1 SuperTrend flip E1/R0 — %s %s $%.0f  %s  (%s candles)"
+        "NAS100 daily P75 + H1 SuperTrend ATR20 flip — %s %s $%.0f  %s  (%s candles)"
         % (rec["trade_id"], rec["side"], float(rec["net_usd"]), rec["exit_reason"], tf),
         fontsize=12,
         weight="bold",
@@ -280,22 +329,28 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
         float(rec["entry_price"]),
         float(rec["exit_price"]),
     ]
-    if df["st"].notna().any():
-        y_vals.extend([float(df["st"].min()), float(df["st"].max())])
+    if not h1_win.empty and h1_win["st"].notna().any():
+        y_vals.extend([float(h1_win["st"].min()), float(h1_win["st"].max())])
     y0, y1 = min(y_vals), max(y_vals)
     pad = max((y1 - y0) * 0.06, 0.4)
     ax.set_ylim(y0 - pad, y1 + pad)
     ax.set_xlim(df.index[0] - pd.Timedelta(minutes=minutes), df.index[-1] + pd.Timedelta(minutes=minutes))
 
-    if minutes > 1 and pd.notna(rec["entry_ts"]):
+    need_inset = minutes > 1
+    if need_inset and pd.notna(rec["entry_ts"]):
         inset_anchor = rec["submit_ts"] if pd.notna(rec.get("submit_ts")) else rec["entry_ts"]
         inset_start = _ts(inset_anchor) - pd.Timedelta(minutes=75)
         inset_end = _ts(rec["entry_ts"]) + pd.Timedelta(minutes=90)
-        inset_df, _ = _display_frame(m1, inset_start, inset_end)
+        if not flips.empty:
+            flip_known = _ts(flips.iloc[0]["known_at"])
+            if flip_known >= _ts(rec["entry_ts"]) - pd.Timedelta(hours=12):
+                inset_start = min(inset_start, flip_known - pd.Timedelta(hours=1))
+        inset_df, _ = _display_frame(m1, inset_start, inset_end, force_1m=True)
+        inset_h1 = _h1_window(h1, inset_start, inset_end)
         if not inset_df.empty:
-            inset = ax.inset_axes([0.015, 0.56, 0.30, 0.40])
+            inset = ax.inset_axes([0.68, 0.56, 0.30, 0.40])
             plot_fx_candles(inset, inset_df, width_days=(1.0 / (24.0 * 60.0)) * 0.72)
-            _plot_supertrend(inset, inset_df)
+            _plot_supertrend(inset, inset_h1)
             inset.axhline(float(rec["stop"]), color="#c43d3d", linewidth=0.8, linestyle="--")
             inset.axhline(float(rec["target"]), color="#168a5a", linewidth=0.8, linestyle="--")
             inset.axhspan(rng_lo, rng_hi, color="#f4c430", alpha=0.12)
@@ -308,6 +363,17 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
                     color=color,
                     zorder=10,
                 )
+            if not flips.empty and inset_start <= _ts(flips.iloc[0]["known_at"]) <= inset_end:
+                inset.scatter(
+                    list(flips["known_at"]),
+                    list(flips["close"]),
+                    marker="D",
+                    s=28,
+                    facecolors="none",
+                    edgecolors=color,
+                    linewidths=1.1,
+                    zorder=10,
+                )
             inset.scatter(
                 [_ts(rec["entry_ts"])],
                 [float(rec["entry_price"])],
@@ -318,9 +384,9 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
             )
             iy0 = min(float(inset_df["low"].min()), float(rec["entry_price"]))
             iy1 = max(float(inset_df["high"].max()), float(rec["entry_price"]))
-            if inset_df["st"].notna().any():
-                iy0 = min(iy0, float(inset_df["st"].min()))
-                iy1 = max(iy1, float(inset_df["st"].max()))
+            if not inset_h1.empty and inset_h1["st"].notna().any():
+                iy0 = min(iy0, float(inset_h1["st"].min()))
+                iy1 = max(iy1, float(inset_h1["st"].max()))
             ipad = max((iy1 - iy0) * 0.12, 0.25)
             inset.set_ylim(iy0 - ipad, iy1 + ipad)
             inset.set_xlim(
@@ -365,13 +431,14 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
 
 def write_index(out_dir: Path, trades: pd.DataFrame, manifest: pd.DataFrame) -> None:
     lines = [
-        "# NAS100 daily P75 + M1 SuperTrend flip trade charts",
+        "# NAS100 daily P75 + H1 SuperTrend flip trade charts",
         "",
         "Research only. Engine+PaperBroker fills from `nas100_d1p75_E1_R0_supertrend_flip`.",
         "",
-        "Parent: daily P75 both cap1. After the daily break, wait for an M1 SuperTrend ATR10 x 3.0 flip in the breakout direction, then market-enter.",
+        "Parent: daily P75 both cap1. The completed book entered on the M1 SuperTrend ATR10 x 3.0 flip.",
+        "M1 SuperTrend ATR20/50/100 still hugged price, so these charts overlay completed H1 SuperTrend ATR20 x 3.0.",
         "R0 keeps the original P75 stop and 1R target.",
-        "Charts show the P75 range, M1 SuperTrend, the flip, fill, exit, SL and TP.",
+        "Charts show the P75 range, H1 SuperTrend, the M1 fill flip, exit, SL and TP.",
         "",
         "Book: %d trades, net $%.0f." % (len(trades), float(trades["net_usd"].sum())),
         "",
@@ -391,8 +458,9 @@ def build(out_dir: Path = DEFAULT_OUT, email: bool = False) -> Path:
     chart_dir = out_dir / "charts"
     chart_dir.mkdir(parents=True, exist_ok=True)
     trades = load_trades()
-    print("loading NAS100 M1 and SuperTrend", flush=True)
-    m1 = add_supertrend(load_m1_csv(M1_PATH))
+    print("loading NAS100 M1 and H1 SuperTrend", flush=True)
+    m1 = add_m1_supertrend(load_m1_csv(M1_PATH))
+    h1 = build_h1_supertrend(m1)
     rows = []
     for i, rec in trades.iterrows():
         idx = i + 1
@@ -400,7 +468,7 @@ def build(out_dir: Path = DEFAULT_OUT, email: bool = False) -> Path:
         fname = "%03d_%s_%s_%s.png" % (idx, tag, rec["side"], rec["trade_id"].replace(":", "").replace("+", ""))
         rec = rec.copy()
         rec["seq"] = idx
-        meta = plot_trade(m1, rec, chart_dir / fname)
+        meta = plot_trade(m1, h1, rec, chart_dir / fname)
         rows.append(
             {
                 "idx": idx,
@@ -432,14 +500,16 @@ def build(out_dir: Path = DEFAULT_OUT, email: bool = False) -> Path:
         "hub": str(out_dir),
         "st_n": ST_N,
         "st_mult": ST_MULT,
+        "st_tf": ST_TF,
     }
     (out_dir / "SUMMARY.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     body = (
-        "NAS100 daily P75 + M1 SuperTrend flip trade charts\n\n"
+        "NAS100 daily P75 + H1 SuperTrend flip trade charts\n\n"
         "Research only. Hub: %s\n"
         "Book %d trades, net $%.0f (%d wins / %d losses).\n"
-        "Each chart shows the daily P75 range, M1 SuperTrend ATR10 x 3.0, the SuperTrend flip, fill, exit, SL and TP.\n"
-        "Long holds use coarser candles on the main panel and a 1-minute inset of the flip.\n"
+        "Each chart shows the daily P75 range, completed H1 SuperTrend ATR20 x 3.0, the M1 SuperTrend flip that filled the book, fill, exit, SL and TP.\n"
+        "M1 SuperTrend ATR20/50/100 still hugged price. The chart overlay uses the longer H1 window so the line sits farther from price.\n"
+        "The completed book itself entered on the M1 SuperTrend ATR10 flip. Long holds use coarser candles on the main panel and a 1-minute inset of the fill flip.\n"
         % (out_dir, len(trades), float(trades["net_usd"].sum()), int(trades["win"].sum()), int((~trades["win"]).sum()))
     )
     (out_dir / "EMAIL.txt").write_text(body, encoding="utf-8")
@@ -447,7 +517,7 @@ def build(out_dir: Path = DEFAULT_OUT, email: bool = False) -> Path:
         attachments = [chart_dir / str(name) for name in manifest["chart"].tolist()]
         attachments.append(zip_path)
         send_email(
-            subject="potions: NAS100 daily P75 SuperTrend flip trade charts",
+            subject="potions: NAS100 daily P75 H1 SuperTrend flip trade charts",
             body=body,
             attachments=attachments,
         )
@@ -464,11 +534,11 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         variant_slug="mtf_nas100_daily_supertrend_flip_charts",
         instrument="NAS100",
         hub_path=str(args.out),
-        meta={"sid": SID, "st_n": ST_N, "st_mult": ST_MULT},
+        meta={"sid": SID, "st_n": ST_N, "st_mult": ST_MULT, "st_tf": ST_TF},
     )
     try:
         out = build(out_dir=Path(args.out), email=args.email)
-        complete_run(rid, notes="nas100 daily supertrend flip charts", trades=17)
+        complete_run(rid, notes="nas100 daily H1 SuperTrend flip charts", trades=17)
         print("wrote", out)
     except Exception:
         fail_run(rid, notes=traceback.format_exc()[-2000:])
