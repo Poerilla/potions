@@ -1,0 +1,38 @@
+{
+  "unfiltered:hourly_1or2": {
+    "n_null": 999,
+    "observed_delta_ns": 0.9703270343503871,
+    "shift_p": 0.097,
+    "shift_median_delta_ns": -1.8875256593131406,
+    "matched_p": 0.045,
+    "matched_median_delta_ns": -2.084333268355785,
+    "keep_n": 40
+  },
+  "january_campaigns:hourly_1or2": {
+    "n_null": 999,
+    "observed_delta_ns": -0.182056325694805,
+    "shift_p": 0.773,
+    "shift_median_delta_ns": 0.4253314046090454,
+    "matched_p": 0.698,
+    "matched_median_delta_ns": 0.37103417025741586,
+    "keep_n": 6
+  },
+  "january_only:hourly_1or2": {
+    "n_null": 999,
+    "observed_delta_ns": 3.9535674032953874,
+    "shift_p": 0.027,
+    "shift_median_delta_ns": -2.9710662388617344,
+    "matched_p": 0.013,
+    "matched_median_delta_ns": -3.192981674825804,
+    "keep_n": 34
+  },
+  "combined:hourly_1or2": {
+    "n_null": 999,
+    "observed_delta_ns": 0.30006937217648044,
+    "shift_p": 0.018,
+    "shift_median_delta_ns": -8.002956789534087,
+    "matched_p": 0.011,
+    "matched_median_delta_ns": -8.093568960814643,
+    "keep_n": 22
+  }
+}

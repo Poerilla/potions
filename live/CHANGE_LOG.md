@@ -1,5 +1,10 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — USDJPY Asia-range P75-candle keep-filter
+
+- Tested whether 1 or 2 causal P75 candles in the completed Asia window help January and the whole `S_3_1_3` book. Overlay on frozen Engine campaign tapes; P75 = `P75Book` new range on completed hourly or 1m bars.
+- Primary hourly 1-or-2 rule keeps 40 unfiltered campaigns, 34 January-only campaigns, and 22 combined campaigns. Closed N/S rises and net falls on every book. January campaigns remain negative. **Reject.** Hub `live/state/usdjpy_asia_range_p75_candle_filter/`. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — Christmas Eve session learning
 
 - Standing demo rule: on Christmas Eve, close at 13:00 America/New_York, or do not trade at all. Do not wait for the ordinary 15:59 / 16:00 cash close.
