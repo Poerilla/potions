@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from live.mtf_entry.cache import cache_ready, load_pattern_block, write_pattern_cache
-from live.mtf_entry.patterns import confirmed_swings_fast, detect_pass1_events
+from live.mtf_entry.cache import cache_ready, load_pattern_block, long_ma_ready, write_long_ma_cache, write_pattern_cache
+from live.mtf_entry.patterns import confirmed_swings_fast, detect_long_ma_events, detect_pass1_events
 from live.mtf_entry.registry import build_entry_registry
 from live.registry import StrategyRegistry
 
@@ -121,3 +121,19 @@ def test_pattern_cache_roundtrip(tmp_path):
     loaded = load_pattern_block(cache_dir, "engulfing")
     assert loaded["long"].tolist() == live["engulfing"]["long"].tolist()
     assert loaded["short"].tolist() == live["engulfing"]["short"].tolist()
+
+
+def test_long_ma_events_roundtrip_and_truncation(tmp_path):
+    bars = _bars(520)
+    live = detect_long_ma_events(bars)
+    cut = 480
+    partial = detect_long_ma_events(bars.iloc[: cut + 1].copy())
+    for pid in ("ema_pullback_long", "kama_flip_long"):
+        assert live[pid]["long"].shape == (len(bars),)
+        assert bool(live[pid]["long"][cut]) == bool(partial[pid]["long"][cut])
+        assert bool(live[pid]["short"][cut]) == bool(partial[pid]["short"][cut])
+    cache_dir = tmp_path / "nas100_1m_pass1"
+    write_long_ma_cache(cache_dir, bars)
+    assert long_ma_ready(cache_dir)
+    loaded = load_pattern_block(cache_dir, "ema_pullback_long")
+    assert loaded["long"].tolist() == live["ema_pullback_long"]["long"].tolist()

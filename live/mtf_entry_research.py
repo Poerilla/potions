@@ -4,6 +4,7 @@ Research only. Engine+PaperBroker executions. No demo or funding changes.
 
   python -m live.mtf_entry_research --pilot xauusd_hourly_p75 --email
   python -m live.mtf_entry_research --pilot xauusd_daily_p75 --email
+  python -m live.mtf_entry_research --pilot cfd_daily_p75 --email
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from .engine import Engine
 from .gbpusd_daily_p75_retest_limit import causality_check
 from .hourly_p75_retest_limit_fx_cfd_metals import bars_from_frame, load_hourly_frame, run_one as run_hourly_p75
 from .models import Bar, StrategyInstance, as_row
-from .mtf_entry.cache import cache_path, cache_ready, load_m1_csv, write_pattern_cache
+from .mtf_entry.cache import cache_path, cache_ready, load_m1_csv, long_ma_ready, write_long_ma_cache, write_pattern_cache
 from .mtf_entry.patterns import PASS1_PATTERNS
 from .mtf_entry.registry import build_entry_registry, write_entry_registry
 from .notifications import NullNotificationSink
@@ -38,6 +39,12 @@ from .verification import QuietPaperVerificationProvider
 REPO = Path(__file__).resolve().parents[1]
 HUB = REPO / "live" / "state" / "mtf_entry_research"
 DAILY_HUB = HUB / "daily_p75"
+CFD_DAILY_HUB = DAILY_HUB / "cfd"
+CFD_DAILY_SYMBOLS = ("NAS100", "SPX500", "US30")
+CFD_LONG_MA_SKIP = {"ema_pullback", "kama_flip"}
+CFD_H1_EMA_LAGS = (400, 500, 800)
+CFD_M1_EMA_LAGS = (400, 800)
+CFD_M1_SMA_LAGS = (200, 400)
 DSR = REPO / "data" / "validation" / "dsr_trial_ledger.csv"
 NY = "America/New_York"
 REFRESH = "2024-01-01"
@@ -113,13 +120,13 @@ def send_job_email(subject: str, body: str) -> str:
     return send_email(subject=subject, body=body)
 
 
-def append_dsr(trial_id: str, hypothesis: str) -> None:
+def append_dsr(trial_id: str, hypothesis: str, instrument: str = "XAUUSD") -> None:
     DSR.parent.mkdir(parents=True, exist_ok=True)
     row = {
         "trial_id": trial_id,
         "ts": pd.Timestamp.utcnow().isoformat(),
         "family": "mtf_entry_research",
-        "instrument": "XAUUSD",
+        "instrument": instrument,
         "hypothesis": hypothesis,
         "status": "peek_pending",
     }
@@ -229,14 +236,14 @@ def inventory_universe() -> pd.DataFrame:
     return df
 
 
-def update_job_ledger(daily_status: str = "queued") -> None:
+def update_job_ledger(daily_status: str = "queued", instrument: str = "XAUUSD") -> None:
     path = HUB / "JOB_LEDGER.csv"
     if not path.exists():
         write_job_ledger_seed()
     df = pd.read_csv(path)
     df.loc[df["status"] == "pass1_xauusd_pilot", "status"] = "pass1_complete"
     df.loc[df["job"] == "daily_p75", "status"] = daily_status
-    df.loc[df["job"] == "daily_p75", "instrument"] = "XAUUSD"
+    df.loc[df["job"] == "daily_p75", "instrument"] = instrument
     df.to_csv(path, index=False)
 
 
@@ -603,6 +610,14 @@ def _write_progress(results: List[Dict], total: int, path: Optional[Path] = None
     )
 
 
+def last_complete_ny_date(m1: pd.DataFrame) -> str:
+    ny = m1.index.tz_convert(NY)
+    complete = ny[(ny.hour == 23) & (ny.minute == 59)]
+    if len(complete) == 0:
+        return str(ny.max().date())
+    return str(complete.max().date())
+
+
 def load_daily_bars(symbol: str, end_date: str = M1_END) -> Tuple[List[Bar], List[AuditBar], str]:
     path = Path(DAILY_FILES[symbol])
     df = pd.read_csv(path)
@@ -630,11 +645,12 @@ def load_daily_bars(symbol: str, end_date: str = M1_END) -> Tuple[List[Bar], Lis
     return bars, abars, str(path)
 
 
-def run_daily_ka(symbol: str = "XAUUSD") -> Dict:
+def run_daily_ka(symbol: str = "XAUUSD", hub: Optional[Path] = None, end_date: str = M1_END) -> Dict:
+    hub = Path(hub) if hub is not None else DAILY_HUB
     spec = next(row for row in UNIVERSE if row["symbol"] == symbol)
-    bars, abars, source = load_daily_bars(symbol)
+    bars, abars, source = load_daily_bars(symbol, end_date=end_date)
     sid = f"{symbol.lower()}_d1p75_ka_both_cap1"
-    state_root = DAILY_HUB / "states" / sid
+    state_root = hub / "states" / sid
     metrics_path = state_root / "metrics.json"
     if metrics_path.exists():
         return json.loads(metrics_path.read_text(encoding="utf-8"))
@@ -717,7 +733,7 @@ def run_daily_ka(symbol: str = "XAUUSD") -> Dict:
         units=units,
         instrument=symbol,
         notes="MTF daily P75 retest-limit KA Engine+PaperBroker",
-        output_root=DAILY_HUB / "audits" / sid,
+        output_root=hub / "audits" / sid,
         fee_per_unit=float(spec["fee"]),
     )
     causal = causality_check(state_root)
@@ -739,10 +755,11 @@ def run_daily_ka(symbol: str = "XAUUSD") -> Dict:
         "n_bars": len(bars),
         "replay_end": last.ts,
         "source": source,
+        "end_date": end_date,
         "status": "complete",
     }
     metrics_path.write_text(json.dumps(row, indent=2), encoding="utf-8")
-    (DAILY_HUB / "DAILY_KA.json").write_text(json.dumps(row, indent=2), encoding="utf-8")
+    (hub / "DAILY_KA.json").write_text(json.dumps(row, indent=2), encoding="utf-8")
     log_run(
         run_class="broker_like",
         variant_slug=sid,
@@ -886,6 +903,241 @@ def write_reports(ka: Dict, results: List[Dict], trial_id: str) -> str:
     return report
 
 
+def planned_cfd_daily_configs(cache: Path, tick: float) -> List[Dict]:
+    configs = []
+    base = {
+        "parent": "daily_p75",
+        "exec_timeframe": "1m",
+        "sides": "both",
+        "max_trades_per_range": 1,
+        "qty": 1,
+        "tick": tick,
+        "pattern_cache": str(cache),
+    }
+    configs.append({**base, "pattern_id": "", "entry_model": "E0", "risk_model": "R0", "sid_tail": "original"})
+    for pid in PASS1_PATTERNS:
+        if pid in CFD_LONG_MA_SKIP:
+            continue
+        configs.append({**base, "pattern_id": pid, "entry_model": "E1", "risk_model": "R0", "sid_tail": pid})
+    configs.append({**base, "pattern_id": "ema_pullback_long", "entry_model": "E1", "risk_model": "R0", "sid_tail": "ema_pullback_long"})
+    configs.append({**base, "pattern_id": "kama_flip_long", "entry_model": "E1", "risk_model": "R0", "sid_tail": "kama_flip_long"})
+    for n in CFD_H1_EMA_LAGS:
+        configs.append({**base, "pattern_id": "h1_ema_lag", "entry_model": "E1", "risk_model": "R0", "h1_ema_n": int(n), "sid_tail": f"h1_ema{n}_lag"})
+    for n in CFD_M1_EMA_LAGS:
+        configs.append({**base, "pattern_id": "ema300_lag", "entry_model": "E1", "risk_model": "R0", "lag_ma_kind": "ema", "lag_ma_n": int(n), "sid_tail": f"ema{n}_lag"})
+    for n in CFD_M1_SMA_LAGS:
+        configs.append({**base, "pattern_id": "ema300_lag", "entry_model": "E1", "risk_model": "R0", "lag_ma_kind": "sma", "lag_ma_n": int(n), "sid_tail": f"sma{n}_lag"})
+    return configs
+
+
+def ensure_cfd_pattern_cache(symbol: str, m1_path: Path, metal: bool) -> Path:
+    cache = cache_path(HUB, symbol, "1m")
+    m1 = load_m1_csv(m1_path)
+    if not cache_ready(cache, n_bars=len(m1)):
+        print("building pattern cache", cache, "bars", len(m1), flush=True)
+        write_pattern_cache(cache, m1, metal=metal, progress=lambda msg: print(symbol, msg, flush=True))
+        print("pattern cache ready", cache, flush=True)
+    if not long_ma_ready(cache):
+        print("building long MA cache", cache, flush=True)
+        write_long_ma_cache(cache, m1)
+        print("long MA cache ready", cache, flush=True)
+    del m1
+    return cache
+
+
+def run_cfd_daily_symbol(symbol: str, workers: int = 1) -> Tuple[Dict, List[Dict]]:
+    spec = next(row for row in UNIVERSE if row["symbol"] == symbol)
+    m1_path = Path(spec["m1"])
+    m1 = load_m1_csv(m1_path)
+    end_date = last_complete_ny_date(m1)
+    del m1
+    ka = run_daily_ka(symbol, hub=CFD_DAILY_HUB / symbol.lower(), end_date=end_date)
+    print(symbol, "daily KA", ka.get("trades"), ka.get("net_usd"), ka.get("stress_dd_usd"), ka.get("ns"), "end", end_date, flush=True)
+    cache = ensure_cfd_pattern_cache(symbol, m1_path, metal=bool(spec["metal"]))
+    configs = planned_cfd_daily_configs(cache, tick=float(spec["tick"]))
+    payloads = []
+    hub = CFD_DAILY_HUB / symbol.lower()
+    hub.mkdir(parents=True, exist_ok=True)
+    for cfg in configs:
+        sid_tail = cfg.pop("sid_tail")
+        sid = f"{symbol.lower()}_d1p75_{cfg['entry_model']}_{cfg['risk_model']}_{sid_tail}"
+        cfg = dict(cfg)
+        cfg["opportunity_log"] = str(hub / "opps" / f"{sid}.csv")
+        payloads.append(
+            {
+                "symbol": symbol,
+                "sid": sid,
+                "state_root": str(hub / "states" / sid),
+                "m1": str(m1_path),
+                "tick": spec["tick"],
+                "fee": spec["fee"],
+                "config": cfg,
+                "audit_root": str(hub / "audits"),
+            }
+        )
+    pd.DataFrame([{"sid": p["sid"], **p["config"], "status": "queued"} for p in payloads]).to_csv(hub / "PILOT_MATRIX.csv", index=False)
+    results = []
+    progress_path = hub / "PROGRESS.json"
+    if workers <= 1:
+        for payload in payloads:
+            try:
+                row = _run_m1_config(payload)
+                results.append(row)
+                print("done", payload["sid"], row.get("trades"), row.get("net_usd"), row.get("ns"), flush=True)
+            except Exception as exc:
+                results.append({"strategy_id": payload["sid"], "symbol": symbol, "status": "failed", "error": repr(exc)})
+                print("failed", payload["sid"], repr(exc), flush=True)
+            _write_progress(results, len(payloads), progress_path)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(_run_m1_config, p): p["sid"] for p in payloads}
+            for fut in as_completed(futs):
+                sid = futs[fut]
+                try:
+                    row = fut.result()
+                    results.append(row)
+                    print("done", sid, row.get("trades"), row.get("net_usd"), row.get("ns"), flush=True)
+                except Exception as exc:
+                    results.append({"strategy_id": sid, "symbol": symbol, "status": "failed", "error": repr(exc), "trace": traceback.format_exc()[-1500:]})
+                    print("failed", sid, repr(exc), flush=True)
+                _write_progress(results, len(payloads), progress_path)
+    pd.DataFrame(results).to_csv(hub / "PILOT_RESULTS.csv", index=False)
+    return ka, results
+
+
+def write_cfd_daily_reports(kas: Dict[str, Dict], results_by_symbol: Dict[str, List[Dict]], trial_id: str) -> str:
+    lines = [
+        "# MTF entry research — CFD daily P75 M1 catalog",
+        "",
+        "Research only. No demo change.",
+        "",
+        "Index CFDs: NAS100, SPX500, US30. EMA/MA entries use longer periods than the M1 Pass-1 defaults.",
+        "2024+ refresh is selection-conditioned.",
+        "",
+    ]
+    any_candidate = False
+    for symbol in CFD_DAILY_SYMBOLS:
+        ka = kas.get(symbol) or {}
+        results = results_by_symbol.get(symbol) or []
+        e0 = next((r for r in results if r.get("entry_model") == "E0"), {})
+        ranked = [r for r in results if r.get("status") == "complete"]
+        ranked = sorted(ranked, key=lambda r: float(r.get("exp_per_opp") or -1e18), reverse=True)
+        lines.extend(
+            [
+                f"## {symbol}",
+                "",
+                f"Daily Engine KA: trades {ka.get('trades')} net {ka.get('net_usd')} stress {ka.get('stress_dd_usd')} N/S {ka.get('ns')} end {ka.get('end_date')}.",
+                f"Minute E0: trades {e0.get('trades')} net {e0.get('net_usd')} stress {e0.get('stress_dd_usd')} N/S {e0.get('ns')} exp/opp {e0.get('exp_per_opp')}.",
+                "",
+                "| Config | Pattern | Entry | Risk | Trades | Opps | Net | Stress | N/S | Exp/opp | Refresh |",
+                "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in ranked[:15]:
+            lines.append(
+                "| {strategy_id} | {pattern_id} | {entry_model} | {risk_model} | {trades} | {parent_opportunities} | {net_usd:.1f} | {stress_dd_usd:.1f} | {ns:.2f} | {exp_per_opp:.2f} | {refresh_net_usd:.1f} |".format(
+                    **{k: (r.get(k) if r.get(k) is not None else "") for k in r}
+                )
+            )
+        if e0 and ranked and ranked[0].get("entry_model") != "E0" and float(ranked[0].get("exp_per_opp") or 0) > float(e0.get("exp_per_opp") or 0) and float(ranked[0].get("ns") or 0) > float(e0.get("ns") or 0):
+            any_candidate = True
+            lines.append("")
+            lines.append(f"{symbol} leader beats minute E0 on exp/opp and N/S.")
+        lines.append("")
+    stance = "BASELINE RETAIN until a catalog entry beats minute E0 on opportunity expectancy and N/S."
+    if any_candidate:
+        stance = "RESEARCH CANDIDATE only. At least one CFD daily row beats minute E0 on exp/opp and N/S; still unpromoted pending remaining families, nulls, and frozen transfer."
+    lines.extend([f"Stance: {stance}", f"DSR {trial_id}", f"Hub: {CFD_DAILY_HUB}"])
+    report = "\n".join(lines) + "\n"
+    (CFD_DAILY_HUB / "SUMMARY.md").write_text(report, encoding="utf-8")
+    (CFD_DAILY_HUB / "EMAIL.txt").write_text(report, encoding="utf-8")
+    return report
+
+
+def main_cfd_daily(args: argparse.Namespace) -> None:
+    CFD_DAILY_HUB.mkdir(parents=True, exist_ok=True)
+    (CFD_DAILY_HUB / "run_manifest.json").write_text(
+        json.dumps(
+            {
+                "family": "mtf_entry_research",
+                "job": "cfd_daily_p75",
+                "parent": "daily_p75",
+                "book": "S_0_1_0 both cap1",
+                "symbols": list(CFD_DAILY_SYMBOLS),
+                "refresh": REFRESH,
+                "long_ma": {
+                    "ema_pullback_long": [100, 400],
+                    "kama_flip_long": 50,
+                    "h1_ema_lag": list(CFD_H1_EMA_LAGS),
+                    "m1_ema_lag": list(CFD_M1_EMA_LAGS),
+                    "m1_sma_lag": list(CFD_M1_SMA_LAGS),
+                },
+                "research_only": True,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    update_job_ledger("running_cfd", instrument="NAS100/SPX500/US30")
+    trial_id = f"TRL-MTF-ENTRY-CFD-D1P75-{pd.Timestamp.utcnow().strftime('%Y%m%d%H%M%S')}"
+    append_dsr(
+        trial_id,
+        "CFD daily P75 both cap1 on NAS100/SPX500/US30; catalog E1/R0 with longer EMA/MA periods; daily KA clipped to last complete M1 NY date",
+        instrument="NAS100/SPX500/US30",
+    )
+    rid = begin_run(
+        run_class="sweep",
+        variant_slug="mtf_entry_cfd_daily_p75",
+        instrument="NAS100,SPX500,US30",
+        hub_path=str(CFD_DAILY_HUB),
+        dsr_trial_id=trial_id,
+        meta={"pilot": args.pilot, "symbols": list(CFD_DAILY_SYMBOLS), "parent": "daily_p75"},
+    )
+    try:
+        kas: Dict[str, Dict] = {}
+        results_by_symbol: Dict[str, List[Dict]] = {}
+        for symbol in CFD_DAILY_SYMBOLS:
+            if args.ka_only:
+                spec = next(row for row in UNIVERSE if row["symbol"] == symbol)
+                m1 = load_m1_csv(Path(spec["m1"]))
+                end_date = last_complete_ny_date(m1)
+                del m1
+                kas[symbol] = run_daily_ka(symbol, hub=CFD_DAILY_HUB / symbol.lower(), end_date=end_date)
+                print(symbol, "daily KA", kas[symbol], flush=True)
+                continue
+            if args.cache_only:
+                spec = next(row for row in UNIVERSE if row["symbol"] == symbol)
+                ensure_cfd_pattern_cache(symbol, Path(spec["m1"]), metal=bool(spec["metal"]))
+                continue
+            ka, results = run_cfd_daily_symbol(symbol, workers=max(1, args.workers))
+            kas[symbol] = ka
+            results_by_symbol[symbol] = results
+        if args.ka_only or args.cache_only:
+            complete_run(rid, notes="cfd daily ka/cache only")
+            print(json.dumps({"kas": kas, "cache_only": bool(args.cache_only)}, indent=2, default=str))
+            return
+        report = write_cfd_daily_reports(kas, results_by_symbol, trial_id)
+        mark_dsr(trial_id)
+        e0 = next((r for r in (results_by_symbol.get("NAS100") or []) if r.get("entry_model") == "E0"), {})
+        complete_run(
+            rid,
+            net_usd=float(e0.get("net_usd") or 0),
+            stress_dd_usd=float(e0.get("stress_dd_usd") or 0),
+            ns=float(e0.get("ns") or 0),
+            trades=int(e0.get("trades") or 0),
+        )
+        (CFD_DAILY_HUB / "RUN_COMPLETE.json").write_text(json.dumps({"complete": True, "symbols": list(CFD_DAILY_SYMBOLS), "trial_id": trial_id}, indent=2), encoding="utf-8")
+        update_job_ledger("cfd_complete", instrument="NAS100/SPX500/US30")
+        if args.email:
+            send_job_email("potions: MTF entry CFD daily P75 complete", report)
+        print(report)
+    except Exception:
+        fail_run(rid, notes=traceback.format_exc()[-2000:])
+        if args.email:
+            send_job_email("potions: MTF entry CFD daily P75 crashed", traceback.format_exc()[-2500:])
+        raise
+
+
 def main_daily(args: argparse.Namespace) -> None:
     DAILY_HUB.mkdir(parents=True, exist_ok=True)
     write_daily_preflight()
@@ -947,6 +1199,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     HUB.mkdir(parents=True, exist_ok=True)
     if args.pilot == "xauusd_daily_p75":
         main_daily(args)
+        return
+    if args.pilot == "cfd_daily_p75":
+        main_cfd_daily(args)
         return
     if args.pilot != "xauusd_hourly_p75":
         raise SystemExit(f"unknown pilot {args.pilot}")

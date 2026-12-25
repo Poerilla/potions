@@ -1,0 +1,11 @@
+job,status,instrument
+hourly_p75,pass0_registry,XAUUSD
+hourly_p75,pass1_complete,XAUUSD
+daily_p75,running_cfd,NAS100/SPX500/US30
+hourly_p75,queued_remaining_instruments,universe
+yearly_orb,queued,universe
+plain_v2b,queued,universe
+filtered_v2b,queued,universe
+monthly_orb_h1,queued,universe
+monthly_orb_m1_high_churn,queued,universe
+expanded_catalog,queued,universe

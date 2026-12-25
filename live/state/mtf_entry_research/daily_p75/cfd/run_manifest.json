@@ -1,0 +1,33 @@
+{
+  "family": "mtf_entry_research",
+  "job": "cfd_daily_p75",
+  "parent": "daily_p75",
+  "book": "S_0_1_0 both cap1",
+  "symbols": [
+    "NAS100",
+    "SPX500",
+    "US30"
+  ],
+  "refresh": "2024-01-01",
+  "long_ma": {
+    "ema_pullback_long": [
+      100,
+      400
+    ],
+    "kama_flip_long": 50,
+    "h1_ema_lag": [
+      400,
+      500,
+      800
+    ],
+    "m1_ema_lag": [
+      400,
+      800
+    ],
+    "m1_sma_lag": [
+      200,
+      400
+    ]
+  },
+  "research_only": true
+}

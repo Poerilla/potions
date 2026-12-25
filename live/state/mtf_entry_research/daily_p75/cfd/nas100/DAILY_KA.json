@@ -1,0 +1,16 @@
+{
+  "strategy_id": "nas100_d1p75_ka_both_cap1",
+  "symbol": "NAS100",
+  "trades": 16,
+  "units": 16,
+  "net_usd": 4484.7999999999965,
+  "stress_dd_usd": -3400.4500000000007,
+  "close_mtm_dd_usd": -3032.050000000003,
+  "ns": 1.3188842653178243,
+  "causality_violations": 0,
+  "n_bars": 2746,
+  "replay_end": "2025-09-30T00:00:00-04:00",
+  "source": "/home/tester/hsm/potions/fx/nas100_daily.csv",
+  "end_date": "2025-09-30",
+  "status": "complete"
+}

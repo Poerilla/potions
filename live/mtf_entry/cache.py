@@ -9,7 +9,7 @@ from typing import Dict, Iterable, Optional
 import numpy as np
 import pandas as pd
 
-from .patterns import PASS1_PATTERNS, detect_pass1_events
+from .patterns import PASS1_PATTERNS, detect_long_ma_events, detect_pass1_events
 
 NY = "America/New_York"
 CACHE_KEYS = (
@@ -90,6 +90,19 @@ def write_pattern_cache(
 
     detect_pass1_events(df, metal=metal, sink=sink, progress=progress)
     _write_meta(path, len(df))
+
+
+LONG_MA_PATTERNS = ("ema_pullback_long", "kama_flip_long")
+
+
+def long_ma_ready(path: Path) -> bool:
+    return all((path / f"{pid}.npz").exists() for pid in LONG_MA_PATTERNS)
+
+
+def write_long_ma_cache(path: Path, df: pd.DataFrame) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    for pid, block in detect_long_ma_events(df).items():
+        save_pattern_block(path, pid, block)
 
 
 def load_pattern_block(path: Path, pattern_id: str) -> Dict[str, np.ndarray]:

@@ -460,6 +460,38 @@ def detect_pass1_events(
     return out
 
 
+def detect_long_ma_events(df: pd.DataFrame) -> Dict[str, Dict[str, np.ndarray]]:
+    """Longer-period EMA/KAMA entries for daily-parent CFD screens."""
+    n = len(df)
+    close = df["close"]
+    high = df["high"]
+    low = df["low"]
+    ema100 = ema(close, 100)
+    ema400 = ema(close, 400)
+    kama50 = kama(close, 50)
+    ema_pb_long = (close > ema400) & (ema100 > ema400) & (low <= ema100) & (close > ema100)
+    ema_pb_short = (close < ema400) & (ema100 < ema400) & (high >= ema100) & (close < ema100)
+    kama_flip_long = (kama50 > kama50.shift(1)) & (kama50.shift(1) <= kama50.shift(2))
+    kama_flip_short = (kama50 < kama50.shift(1)) & (kama50.shift(1) >= kama50.shift(2))
+
+    def pack(long_sig, short_sig, long_stop, short_stop, long_retest=None, short_retest=None):
+        return {
+            "long": _as_bool(long_sig, n),
+            "short": _as_bool(short_sig, n),
+            "long_stop": _as_float(long_stop, n),
+            "short_stop": _as_float(short_stop, n),
+            "long_retest": _as_float(long_retest if long_retest is not None else np.full(n, np.nan), n),
+            "short_retest": _as_float(short_retest if short_retest is not None else np.full(n, np.nan), n),
+            "long_trigger": _as_float(high, n),
+            "short_trigger": _as_float(low, n),
+        }
+
+    return {
+        "ema_pullback_long": pack(ema_pb_long, ema_pb_short, low, high, ema100, ema100),
+        "kama_flip_long": pack(kama_flip_long, kama_flip_short, kama50, kama50, kama50, kama50),
+    }
+
+
 def event_at(cache: Dict[str, Dict[str, np.ndarray]], pattern_id: str, i: int, side: str) -> Optional[PatternEvent]:
     block = cache.get(pattern_id)
     if block is None:
@@ -471,7 +503,7 @@ def event_at(cache: Dict[str, Dict[str, np.ndarray]], pattern_id: str, i: int, s
     retest = float(block[f"{key}_retest"][i])
     trigger = float(block[f"{key}_trigger"][i])
     hint = "market"
-    if pattern_id in {"fvg_retest", "ob_retest", "ote_retest", "fib_retrace", "ema_pullback", "vwap_reclaim"}:
+    if pattern_id in {"fvg_retest", "ob_retest", "ote_retest", "fib_retrace", "ema_pullback", "ema_pullback_long", "vwap_reclaim"}:
         hint = "limit"
     if pattern_id in {"nr7_breakout", "inside_bar_breakout", "donchian_breakout", "opening_range_breakout"}:
         hint = "stop"

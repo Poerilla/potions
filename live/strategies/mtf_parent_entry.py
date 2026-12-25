@@ -28,12 +28,14 @@ E2_PATTERNS = {
     "ote_retest",
     "fib_retrace",
     "ema_pullback",
+    "ema_pullback_long",
     "vwap_reclaim",
     "nested_p75",
     "boundary_reclaim",
     "prior_day_reclaim",
     "supertrend_flip",
     "kama_flip",
+    "kama_flip_long",
 }
 E3_PATTERNS = {
     "nr7_breakout",

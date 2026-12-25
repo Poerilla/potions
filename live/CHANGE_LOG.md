@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — MTF daily P75 CFD start
+
+- Started the remaining daily P75 family on the index CFDs NAS100, SPX500, and US30.
+- EMA/MA entries use longer periods than the M1 Pass-1 defaults: EMA pullback 100/400, KAMA 50, H1 EMA lag 400/500/800, M1 EMA lag 400/800, M1 SMA lag 200/400.
+- Daily KA clips to each instrument's last complete M1 New York date. Research only. Hub `live/state/mtf_entry_research/daily_p75/cfd/`. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — USDJPY Asia three-filter hourly P75 size-up
 
 - Confirmed the three-filter Asia baseline already has a causal Engine+PaperBroker replay: A1 652 / $215,739 / −$22,706 / N/S 9.50.
