@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — NAS100 clean-break sidecar broker-like ranking
+
+- Added research-only `nas100_clean_break_retrace_sidecar` StrategyPlugin plus `live.nas100_clean_break_retrace_sidecar_broker`. The driver freezes the incumbent clean-break Engine campaign tape as the signal schedule, then executes only the 70% OR-retrace sidecar through Engine+PaperBroker on NAS100 1m bars.
+- Final rerun used high validation-only instance caps (`max_contracts=120`, `max_open_orders=480`) so overlapping fixed-size sidecars were not suppressed by the harness. Zero `risk_block` alerts remained. Ranking by combo expectancy: Tue/Fri $23,983 / $52.48 exp / N/DD 3.67; Body-P75<=8m no Thu/Fri $7,972 / $38.89 / N/DD 0.98; no-Thursday $29,907 / $31.58 / N/DD 1.82; unfiltered $30,093 / $25.81 / N/DD 1.59.
+- Hub `live/state/nas100_clean_break_retrace_sidecar_broker/`. Research only. No live/demo daemon, order, sizing, account, funding, or deployment configuration change.
+
 ## 2026-12-24 — NAS100 clean-break unfiltered retrace-runner sidecar
 
 - Ran the 70% OR-retrace sidecar on the full frozen NAS100 clean-break `trail06_m4_e2_out_be` 1m-fill Engine campaign tape, with no Body-P75, entry-delay, or weekday filters. The main Engine campaign is only the signal: sidecar leg A is fixed 3 contracts to +1R/-1R, and leg B is another fixed 3-contract runner to +3R with stop to breakeven after +1R.

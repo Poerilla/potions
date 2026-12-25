@@ -47,11 +47,13 @@ from .ny_liquidity_grab import NyLiquidityGrabStrategy
 from .periodic_dca import PeriodicDcaStrategy
 from .first_hour_follow import FirstHourFollowStrategy
 from .failure_fade import FailureFadeStrategy
+from .nas100_clean_break_retrace_sidecar import Nas100CleanBreakRetraceSidecarStrategy
 
 __all__ = [
     "AtrSupertrendDcaStrategy",
     "FirstHourFollowStrategy",
     "FailureFadeStrategy",
+    "Nas100CleanBreakRetraceSidecarStrategy",
     "HourlyStDaybiasDcaStrategy",
     "HourlyStPmcBreakPrevTrailStrategy",
     "HourlyStPmcCausalRevivalStrategy",

@@ -8,3 +8,4 @@ ART-AUDIT-TRACKER,HC-01,audit_doc,data/docs/AUDIT_TRACKER.md,yes,present_unverif
 ART-DSR,HC-01,ledger,data/validation/dsr_trial_ledger.csv,yes,present_unverified,DSR trial ledger
 ART-BROKER-RUN-LEDGER,HC-01,ledger,data/validation/broker_run_ledger.csv,yes,present_unverified,Broker-like run ledger
 ART-NAS100-CB-UNFILTERED-RETRACE-RUNNER,HC-04,study_hub,live/state/nas100_clean_break_unfiltered_retrace_runner_sidecar,yes,present_verified,Unfiltered NAS100 clean-break 70pct retrace + 3R runner sidecar pandas attribution
+ART-NAS100-CB-RETRACE-SIDECAR-BROKER,HC-04,study_hub,live/state/nas100_clean_break_retrace_sidecar_broker,yes,present_verified,NAS100 clean-break retrace sidecar Engine+PaperBroker broker-like ranking
