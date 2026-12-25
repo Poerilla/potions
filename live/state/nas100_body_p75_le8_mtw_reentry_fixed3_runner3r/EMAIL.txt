@@ -1,0 +1,16 @@
+NAS100 Body-P75 <=8m MTW 70% retrace + 3R runner chart pack complete
+
+Hub: live/state/nas100_body_p75_le8_mtw_reentry_fixed3_runner3r
+Charts: 40 PNGs, same selected 40-trade sample.
+
+Variant: fixed 3 contracts to 1R plus another fixed 3-contract runner to 3R; runner stop moves to breakeven when 1R is hit.
+
+Performance on all 205 signals:
+- Filled: 123/205 (60.0%)
+- Main-break net (signal book): $5112.45
+- 1R leg net: $652.71
+- Runner net: $1365.57
+- Combined sidecar net: $2018.28 (39.5% of main net)
+- Main + sidecar net: $7130.73
+- Combo win rate on fills: 56.1%; PF 1.12
+- Runner exits target3/BE/stop/EOD: 9/25/49/40

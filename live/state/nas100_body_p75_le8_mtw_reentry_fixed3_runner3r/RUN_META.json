@@ -1,0 +1,11 @@
+{
+  "pct": 0.7,
+  "base_1r_qty": 3.0,
+  "runner_qty": 3.0,
+  "runner_target_r": 3.0,
+  "runner_be_after_r": 1.0,
+  "charts": 40,
+  "source_reentry": "live/state/nas100_body_p75_le8_mtw_reentry_fixed3/reentry_trades_fixed3.csv",
+  "source_selected": "live/state/nas100_body_p75_le8_mtw_charts_40/selected_trades.csv",
+  "bar_source": "fx/nas100_1m.csv"
+}
