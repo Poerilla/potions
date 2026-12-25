@@ -1,0 +1,20 @@
+{
+  "created_at_utc": "2026-12-25T02:03:38.643275+00:00",
+  "source_unit_trades": "live/state/nas100_v2b_clean_break_trail06_m4_e2_out_be_1mfill_validation/states/nas100_v2b_clean_break_trail06_m4_e2_out_be_1mfill/unit_trades.csv",
+  "bar_source": "fx/nas100_1m.csv",
+  "method": "research-only pandas sidecar on frozen Engine unit campaign tape; 70% OR retrace after first main entry; fixed 3 contracts to 1R plus fixed 3-contract runner to 3R; BE after 1R",
+  "campaigns": 1166,
+  "filled": 716,
+  "fill_rate": 0.614065180102916,
+  "base_exit_counts": {
+    "target": 307,
+    "stop": 282,
+    "eod_close": 127
+  },
+  "runner_exit_counts": {
+    "stop": 282,
+    "eod_close": 276,
+    "breakeven_stop": 118,
+    "target_3r": 40
+  }
+}

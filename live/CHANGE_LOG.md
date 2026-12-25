@@ -1,5 +1,16 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-24 — NAS100 clean-break unfiltered retrace-runner sidecar
+
+- Ran the 70% OR-retrace sidecar on the full frozen NAS100 clean-break `trail06_m4_e2_out_be` 1m-fill Engine campaign tape, with no Body-P75, entry-delay, or weekday filters. The main Engine campaign is only the signal: sidecar leg A is fixed 3 contracts to +1R/-1R, and leg B is another fixed 3-contract runner to +3R with stop to breakeven after +1R.
+- Across 1,166 parent campaigns, the sidecar filled 716. Main-only net/expectancy was $9,449 / $8.10 per campaign; main+sidecar was $27,500 / $23.59 per campaign. Sidecar-only net was $18,051, but closed DD was much larger (-$11,880) and this remains pandas attribution, not an executable Engine result.
+- Hub `live/state/nas100_clean_break_unfiltered_retrace_runner_sidecar/`. Research only. No Engine rerun, live/demo daemon, order, sizing, account, funding, or deployment configuration change.
+
+## 2026-12-24 — MTF Pass-1 complete; daily P75 family started
+
+- XAUUSD hourly P75 Pass-1 finished 50/50 Engine+PaperBroker M1 books. Best catalog row `bb_squeeze` E1/R0 784 / $176,043 / −$23,707 / N/S 7.43 versus minute E0 780 / $110,233 / N/S 3.35. EMA400 lag remains the strongest verified M1 gold book 716 / $172,348 / N/S 8.06. Research candidate only. Hub `live/state/mtf_entry_research/`. Ledger `brl_68487f8b781d`. DSR `TRL-MTF-ENTRY-XAUUSD-H1P75-20261223033740`.
+- Extended research plugin `mtf_parent_entry` with optional `parent=daily_p75`. Hourly default is unchanged. Daily parent rebuilds NY-calendar days from M1 and completes at 23:59 NY or on a date jump. Started XAUUSD daily P75 E0+E1/R0 on the reused 1m cache. No live, demo, daemon, or funding change.
+
 ## 2026-12-24 — Regime Atlas Asia ADX and MNQ Wednesday Engine validation
 
 - Added a frozen A0-A6/B0-B5 Engine+PaperBroker validation with D-1 Asia ADX direction sizing, causal Wednesday skipped-campaign shadows, incumbent shifted entries, exact campaign R/MAE/MFE, intrabar stress, block/matched/shift nulls, LOYO, concentration, BH correction, charts, and playbacks. All 13 variants report zero causality violations; defaults remain off.

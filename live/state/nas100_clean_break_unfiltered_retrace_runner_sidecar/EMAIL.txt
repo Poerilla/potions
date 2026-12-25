@@ -1,0 +1,14 @@
+NAS100 clean-break unfiltered retrace-runner sidecar complete
+
+Hub: live/state/nas100_clean_break_unfiltered_retrace_runner_sidecar
+Research-only pandas sidecar; no Engine rerun and no live/demo/config/order changes.
+
+Question: does the 70% retrace + fixed 3 to 1R + added fixed 3 runner to 3R improve expectancy when applied to the entire clean-break tape, unfiltered?
+
+Main-only expectancy: $8.10 per campaign, net $9449.35
+Main + sidecar expectancy: $23.59 per campaign, net $27500.23
+Expectancy lift: $15.48 per campaign
+Sidecar-only net: $18050.88; filled 716/1166 (61.4%)
+Runner exits: {'stop': 282, 'eod_close': 276, 'breakeven_stop': 118, 'target_3r': 40}
+
+Verdict: unfiltered sidecar improves dollar expectancy in this pandas attribution, but remains research-only and needs Engine/risk/margin controls before any deployment interpretation.
