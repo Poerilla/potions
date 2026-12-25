@@ -1,0 +1,13 @@
+{
+  "created_at_utc": "2026-12-25T01:27:11.614484+00:00",
+  "source_hub": "live/state/nas100_body_p75_le8_mtw_reentry",
+  "source_trades": "live/state/nas100_body_p75_le8_mtw_reentry/reentry_trades.csv",
+  "universe": "NAS100 clean-break Body-P75 <=8m Mon/Tue/Wed",
+  "method": "research-only pandas sidecar; same fill/exit events as prior retrace sweep; fixed re-entry qty=3.0 for all campaigns; no charts generated",
+  "fixed_reentry_qty": 3.0,
+  "main_break_net_usd": 5112.450000000001,
+  "best_pct": 0.7,
+  "best_sidecar_net_usd": 652.7099999999992,
+  "best_sidecar_vs_main_net_pct": 0.12767068626588018,
+  "best_combined_net_usd": 5765.16
+}
