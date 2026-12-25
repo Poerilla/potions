@@ -1,0 +1,15 @@
+n_null,observed_delta_wr,shift_p,matched_p,keep_n,book,filter
+999,-0.00893179357632623,0.53,0.629,17,usdjpy_asia_a1,hourly_ge1
+999,-0.00893179357632623,0.53,0.629,17,usdjpy_asia_a1,lookback_ge1
+999,0.03414499130109705,0.121,0.316,194,eurusd_monday_or,hourly_ge1
+999,0.03414499130109705,0.121,0.316,194,eurusd_monday_or,lookback_ge1
+999,0.07573244295096121,0.018,0.066,147,usdjpy_monday_or,hourly_ge1
+999,0.07573244295096121,0.018,0.066,147,usdjpy_monday_or,lookback_ge1
+999,0.005397613414523772,0.474,0.59,138,us30_monday_or,hourly_ge1
+999,0.005397613414523772,0.474,0.59,138,us30_monday_or,lookback_ge1
+999,0.08240468752428465,0.229,0.133,27,eurusd_v2b_ungated,hourly_ge1
+999,0.10694730242834533,0.024,0.011,83,eurusd_v2b_ungated,lookback_ge1
+999,-0.15739596209311907,0.706,0.816,3,nas100_v2b_london,hourly_ge1
+999,-0.062157866855023836,0.641,0.716,7,nas100_v2b_london,lookback_ge1
+999,-0.11333333333333329,0.846,0.83,2,us30_london_prior_opposed,hourly_ge1
+999,-0.11333333333333329,0.846,0.83,2,us30_london_prior_opposed,lookback_ge1

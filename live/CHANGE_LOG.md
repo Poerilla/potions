@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — CFD hourly P75 range filter
+
+- Emailed 40 USDJPY Asia-range session charts for campaigns with hourly P75 candles. Charts show 1m candles, Asia range, +1R levels, hourly P75 shading, and trades.
+- Next overlay kept January skip, roll50, and short ADX>=25 on the causal Asia A1 book, then tested at least one hourly P75 candle on that book and on CFD Monday OR / NY v2b / London v2b range books.
+- Hourly P75 keep-filter raises some win rates or payoffs on thin keep sets and cuts net on every usable book. **Reject.** Hub `live/state/cfd_hourly_p75_range_filter/`. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — USDJPY Asia-range P75-candle keep-filter
 
 - Tested whether 1 or 2 causal P75 candles in the completed Asia window help January and the whole `S_3_1_3` book. Overlay on frozen Engine campaign tapes; P75 = `P75Book` new range on completed hourly or 1m bars.
