@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — USDJPY Asia three-filter hourly P75 size-up
+
+- Confirmed the three-filter Asia baseline already has a causal Engine+PaperBroker replay: A1 652 / $215,739 / −$22,706 / N/S 9.50.
+- Engine-replayed 2x and 3x size on the 16 A1 campaigns with exactly one hourly P75 candle. 3x is 652 / $278,161 / −$22,706 / N/S 12.25, max units 21, 0 causality violations. Stress DD is unchanged. Peak notional rises from $1,131,725 to $3,261,006.
+- The earlier arithmetic 3x table matches the archived combined book at $237,135; that book's stress DD worsens to −$26,517. Research only. Hub `live/state/usdjpy_asia_three_filter_p75_sizeup/`. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — CFD hourly P75 range filter
 
 - Emailed 40 USDJPY Asia-range session charts for campaigns with hourly P75 candles. Charts show 1m candles, Asia range, +1R levels, hourly P75 shading, and trades.
