@@ -489,3 +489,9 @@ The host shut down at 11:40 ET and booted at 11:41 ET (kernel 5.15.0-208). All f
 At 12:16 ET the books were broker-flat with zero pending orders. `demo-restart` could not relaunch because no runner or held lock remained, so each book was started with its `--daemon` command and absolute `--oanda-config`. PIDs: NAS100 clean-break 463390→37833, USDJPY Asia 464602→37907, USDJPY Monday OR 464056→38003, NAS100 normal-width 466641→38104, US30 fib70 1161623→38174. Singleton audit clean, streams HTTP 200, pid registry synced.
 
 A second start blocker was the MTF research import `from live.hp_catalog` inside `live/mtf_entry/patterns.py`, which broke `python3 -m potions.live.cli` under the standard PYTHONPATH. The import is now relative.
+
+## 2026-12-25 — Christmas Eve early halt left same-day books open
+
+Learning: on Christmas Eve, close at 13:00 America/New_York, or do not trade at all.
+
+NAS100 normal-width entered 24 Dec 09:51 ET. Index CFD bars stopped at 13:13 ET after the early halt, so the ordinary 15:59 bar-driven flatten never ran and the long 3 carried overnight. US30 fib70 and USDJPY Monday OR hold through Thursday by weekly rule; Christmas Day then halted the market. The 25 Dec practice flatten was rejected `MARKET_HALTED`. Protectives were restored. Full note: `live/demo/LEARNINGS.md`. No daemon restart or config change.

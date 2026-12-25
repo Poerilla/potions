@@ -538,6 +538,8 @@ python3 -m potions.live.demo.size_report
 
 Index CFDs (NAS100 / SPX500 / US30) are OANDA products used as NQ/ES/YM-style proxies — not CME futures.
 
+**Christmas Eve:** close at 13:00 America/New_York, or do not trade at all. Do not wait for the ordinary 15:59 / 16:00 cash close. See [`LEARNINGS.md`](LEARNINGS.md).
+
 ---
 
 ## Snapshot (broker truth vs local)

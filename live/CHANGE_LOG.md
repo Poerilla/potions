@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — Christmas Eve session learning
+
+- Standing demo rule: on Christmas Eve, close at 13:00 America/New_York, or do not trade at all. Do not wait for the ordinary 15:59 / 16:00 cash close.
+- Evidence: NAS100 normal-width entered 24 Dec 09:51 ET and still held long 3 after the early halt. Last stored 1m bar was 13:13 ET, so the bar-driven 15:59 flatten never fired. On Christmas Day the approved practice flatten was rejected `MARKET_HALTED`. Weekly Monday OR / fib70 books hold through Thursday by design, then also need a holiday-safe flatten.
+- Learning recorded in `live/demo/LEARNINGS.md` and `live/demo/ADHERENCE_ISSUES.md`. No daemon, order, sizing, account, funding, or deployment configuration change.
+
 ## 2026-12-25 — NAS100 clean-break sidecar broker-like ranking
 
 - Added research-only `nas100_clean_break_retrace_sidecar` StrategyPlugin plus `live.nas100_clean_break_retrace_sidecar_broker`. The driver freezes the incumbent clean-break Engine campaign tape as the signal schedule, then executes only the 70% OR-retrace sidecar through Engine+PaperBroker on NAS100 1m bars.
