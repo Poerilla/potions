@@ -1,0 +1,12 @@
+NAS100 Body-P75 <=8m MTW re-entry sidecar
+
+Hub: /home/tester/hsm/potions/live/state/nas100_body_p75_le8_mtw_reentry
+
+ pct  campaigns  filled  fill_rate  sidecar_net_usd  combined_net_usd  lift_vs_initial  target_hits  stop_hits  eod_exits  avg_sidecar_net
+ 0.7        205     123   0.600000         -108.935          5003.515         -108.935           59         49         15        -0.885650
+ 0.6        205     132   0.643902         -307.010          4805.440         -307.010           62         55         15        -2.325833
+ 0.9        205     104   0.507317         -615.595          4496.855         -615.595           43         46         15        -5.919183
+ 0.8        205     110   0.536585         -755.540          4356.910         -755.540           43         52         15        -6.868545
+
+Best variant by combined net: 70% retrace. Charts overlay that best variant on the same 40 sample trades.
+Research-only; no replay rerun or demo changes.
