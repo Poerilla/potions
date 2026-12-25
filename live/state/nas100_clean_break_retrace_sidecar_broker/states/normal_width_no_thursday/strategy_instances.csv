@@ -1,0 +1,2 @@
+strategy_id,strategy_type,version,instrument,broker_instrument,account_mode,enabled,timeframes,max_contracts,max_open_orders,config_json
+nas100_cb_retrace_sidecar_normal_width_no_thursday,nas100_clean_break_retrace_sidecar,v1,NAS100,NAS100,paper,true,1m,120,480,"{""eod_cutoff"": ""15:59"", ""schedule_csv"": ""/home/tester/hsm/potions/live/state/nas100_clean_break_retrace_sidecar_broker/schedules/normal_width_no_thursday.csv""}"

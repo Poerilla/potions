@@ -3,7 +3,7 @@
 ## 2026-12-25 — NAS100 clean-break sidecar broker-like ranking
 
 - Added research-only `nas100_clean_break_retrace_sidecar` StrategyPlugin plus `live.nas100_clean_break_retrace_sidecar_broker`. The driver freezes the incumbent clean-break Engine campaign tape as the signal schedule, then executes only the 70% OR-retrace sidecar through Engine+PaperBroker on NAS100 1m bars.
-- Final rerun used high validation-only instance caps (`max_contracts=120`, `max_open_orders=480`) so overlapping fixed-size sidecars were not suppressed by the harness. Zero `risk_block` alerts remained. Ranking by combo expectancy: Tue/Fri $23,983 / $52.48 exp / N/DD 3.67; Body-P75<=8m no Thu/Fri $7,972 / $38.89 / N/DD 0.98; no-Thursday $29,907 / $31.58 / N/DD 1.82; unfiltered $30,093 / $25.81 / N/DD 1.59.
+- Final rerun used high validation-only instance caps (`max_contracts=120`, `max_open_orders=480`) so overlapping fixed-size sidecars were not suppressed by the harness. Zero `risk_block` alerts remained. The prior causal normal-width gate was added to all variants. Best balance is normal-width + no-Thursday: $29,540 combo net / $102.21 exp / closed N/DD 6.20. Highest expectancy is normal-width + Body-P75<=8m no Thu/Fri: $14,165 / $183.96 exp / N/DD 2.74 across only 77 campaigns. Plain normal-width lifts old clean-break main net $6,157 to $24,789 combo net, but closed N/DD is 3.12.
 - Hub `live/state/nas100_clean_break_retrace_sidecar_broker/`. Research only. No live/demo daemon, order, sizing, account, funding, or deployment configuration change.
 
 ## 2026-12-24 — NAS100 clean-break unfiltered retrace-runner sidecar

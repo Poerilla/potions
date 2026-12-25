@@ -33,6 +33,7 @@ UNIT_TRADES = (
     / "nas100_v2b_clean_break_trail06_m4_e2_out_be_1mfill/unit_trades.csv"
 )
 P75_FEATURES = REPO / "live/state/nas100_clean_break_or_timing_filter/p75_1m_breakout_features.csv"
+OR_WIDTH_FEATURES = REPO / "live/state/intraday_native_or_width_filter/nas_rth_widths.csv"
 HUB = REPO / "live/state/nas100_clean_break_retrace_sidecar_broker"
 INSTRUMENT = "NAS100"
 FEE_PER_UNIT = 1.5
@@ -140,6 +141,25 @@ def build_base_schedule(campaigns: pd.DataFrame, bars_by_day: Dict[str, pd.DataF
     return pd.DataFrame(rows)
 
 
+def attach_or_width_features(base: pd.DataFrame) -> pd.DataFrame:
+    if not OR_WIDTH_FEATURES.exists():
+        raise FileNotFoundError("Missing normal-width feature source: %s" % OR_WIDTH_FEATURES)
+    widths = pd.read_csv(OR_WIDTH_FEATURES)
+    widths = widths.rename(
+        columns={
+            "session_date": "session",
+            "width": "or_width",
+            "width_rank_60": "or_width_rank_60",
+            "width_bucket": "or_width_bucket",
+        }
+    )
+    keep = ["session", "or_width", "or_width_rank_60", "or_width_bucket"]
+    out = base.merge(widths[keep], on="session", how="left")
+    out["or_width_bucket"] = out["or_width_bucket"].fillna("missing")
+    out["or_width_normal"] = out["or_width_bucket"].eq("normal")
+    return out
+
+
 def variant_schedules(base: pd.DataFrame) -> Dict[str, pd.DataFrame]:
     p75_ids: set[str] = set()
     if P75_FEATURES.exists():
@@ -151,11 +171,19 @@ def variant_schedules(base: pd.DataFrame) -> Dict[str, pd.DataFrame]:
             & (~p75["weekday"].isin(["Thursday", "Friday"]))
         )
         p75_ids = set(p75.loc[mask, "trade_id"].astype(str))
+    normal = base["or_width_normal"].astype(bool)
+    no_thursday = ~base["weekday"].eq("Thursday")
+    tue_fri = base["weekday"].isin(["Tuesday", "Friday"])
+    bodyp75 = base["trade_id"].isin(p75_ids)
     return {
         "unfiltered": base.copy(),
-        "no_thursday": base.loc[~base["weekday"].eq("Thursday")].copy(),
-        "tue_fri": base.loc[base["weekday"].isin(["Tuesday", "Friday"])].copy(),
-        "bodyp75_le8_no_thu_fri": base.loc[base["trade_id"].isin(p75_ids)].copy(),
+        "no_thursday": base.loc[no_thursday].copy(),
+        "tue_fri": base.loc[tue_fri].copy(),
+        "bodyp75_le8_no_thu_fri": base.loc[bodyp75].copy(),
+        "normal_width": base.loc[normal].copy(),
+        "normal_width_no_thursday": base.loc[normal & no_thursday].copy(),
+        "normal_width_tue_fri": base.loc[normal & tue_fri].copy(),
+        "normal_width_bodyp75_le8_no_thu_fri": base.loc[normal & bodyp75].copy(),
     }
 
 
@@ -327,7 +355,7 @@ def write_summary(rows: List[dict]) -> None:
         "",
         "The validation cap is intentionally above observed overlap (`max_contracts=120`, `max_open_orders=480`) so fixed-size sidecar campaigns are not suppressed by an arbitrary research harness limit. Final rerun had zero `risk_block` alerts.",
         "",
-        "Variants: unfiltered, no Thursday, Tuesday/Friday only, and Body-P75<=8m with Thursday/Friday excluded.",
+        "Variants: unfiltered, no Thursday, Tuesday/Friday only, Body-P75<=8m with Thursday/Friday excluded, and each of those four intersected with the prior normal-width gate (`width_bucket == normal` from `live/state/intraday_native_or_width_filter/nas_rth_widths.csv`).",
         "",
         "| rank | variant | campaigns | sidecar fills | main net | sidecar net | sidecar exp | sidecar PF | combo net | combo exp | combo PF | combo DD | combo N/DD |",
         "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -352,7 +380,13 @@ def write_summary(rows: List[dict]) -> None:
         )
     lines += [
         "",
-        "Verdict: broker-like validation confirms the sidecar can lift expectancy, but this remains research-only. No live/demo/order/config change.",
+        "Interpretation:",
+        "",
+        "- The normal-width gate materially improves sidecar quality: unfiltered combo expectancy/N-DD was $25.81 / 1.59, while normal-width improved to $67.73 / 3.12.",
+        "- Best balance is `normal_width_no_thursday`: $29,539.78 combo net, $102.21 combo expectancy, and 6.20 closed N/DD. This is the closest sidecar result to the prior normal-width clean-break quality while retaining much larger dollars.",
+        "- Highest expectancy is `normal_width_bodyp75_le8_no_thu_fri`: $183.96 per campaign, but only 77 campaigns and 2.74 closed N/DD, so it is sparse and more selection-conditioned.",
+        "",
+        "Verdict: broker-like validation confirms the normal-width gate is useful on the sidecar, but this remains research-only until intrabar stress, margin survival, and filter robustness are checked. No live/demo/order/config change.",
     ]
     (HUB / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (HUB / "INDEX.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -384,6 +418,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "instrument": "NAS100",
                     "source_signal_tape": str(UNIT_TRADES.relative_to(REPO)),
                     "bar_source": str(SOURCE_1M.relative_to(REPO)),
+                    "normal_width_source": str(OR_WIDTH_FEATURES.relative_to(REPO)),
                     "rules": "70% OR retrace after frozen main entry; fixed 3 contracts to 1R plus fixed 3 runner to 3R; BE after 1R; EOD flatten 15:59 NY.",
                     "status": "research_only_no_live_demo_config_change",
                 }
@@ -395,7 +430,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     campaigns = load_main_campaigns()
     bars_by_day = load_bars_for_sessions(campaigns["session"].unique())
-    base = build_base_schedule(campaigns, bars_by_day)
+    base = attach_or_width_features(build_base_schedule(campaigns, bars_by_day))
     variants = variant_schedules(base)
     rows = []
     for slug, schedule in variants.items():

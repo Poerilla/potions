@@ -4,6 +4,7 @@
     "instrument": "NAS100",
     "source_signal_tape": "live/state/nas100_v2b_clean_break_trail06_m4_e2_out_be_1mfill_validation/states/nas100_v2b_clean_break_trail06_m4_e2_out_be_1mfill/unit_trades.csv",
     "bar_source": "fx/nas100_1m.csv",
+    "normal_width_source": "live/state/intraday_native_or_width_filter/nas_rth_widths.csv",
     "rules": "70% OR retrace after frozen main entry; fixed 3 contracts to 1R plus fixed 3 runner to 3R; BE after 1R; EOD flatten 15:59 NY.",
     "status": "research_only_no_live_demo_config_change"
   }
