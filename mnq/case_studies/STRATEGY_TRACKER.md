@@ -1,5 +1,8 @@
 # MNQ ORB — Strategy tracker (research notes)
 
+> **2026-12-26 — NAS100 4-hour P75 split-stop reclaim.**
+> Research only. Two contracts on the boundary reclaim, one re-entry with the same mechanics. Both contracts stopped at 60%: **104 / $10,277 / −$2,465 / N/S 4.17**, refresh **$7,324**. One contract stopped at 28% and one at 60%: **111 / $10,599 / −$2,322 / N/S 4.57**, refresh **$6,702**, 0 causality violations. Full-sample net and N/S are higher on the split book. The 2024+ refresh is lower. **Research only. Unpromoted.** Hub: [`../../live/state/nas100_h4_p75_split_stop/SUMMARY.md`](../../live/state/nas100_h4_p75_split_stop/SUMMARY.md). Ledger `brl_bf5158f76193`.
+
 > **2026-12-26 — NAS100 4-hour P75 scale-in sweep and family freeze.**
 > Research only. Reentry off, 60% stop, matched risk budget. Boundary **87 / $44,244 / −$11,431 / N/S 3.87**. 10% add **N/S −0.46**, 20% add **N/S −0.64**, 10% plus 20% adds **N/S −0.40**. Matched 10% delayed entry **74 / $58,572 / −$11,143 / N/S 5.26**, expectancy **$610.13**, refresh **$49,874**, 0 causality violations. **Freeze the 10% delayed entry for transfer. Do not transfer the adds.** Transfer of that geometry book and a frozen H1 EMA 400 lag is running across instruments and parents. Hub: [`../../live/state/nas100_h4_p75_sl60_scalein/SUMMARY.md`](../../live/state/nas100_h4_p75_sl60_scalein/SUMMARY.md). Ledger `brl_f339d4d29872`. Transfer ledger `brl_f600e77a3aba`.
 

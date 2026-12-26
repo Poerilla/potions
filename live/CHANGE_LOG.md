@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — NAS100 4-hour P75 split-stop reclaim
 
-- Started a two-contract boundary-reclaim replay. One contract stops at 28% of the range, the other at 60%. One re-entry uses the same two-contract mechanics. Baseline is two contracts both stopped at 60%. Hub `live/state/nas100_h4_p75_split_stop/`. Ledger `brl_bf5158f76193`.
+- Two-contract boundary reclaim with one re-entry. Baseline, both contracts stopped at 60%: **104 / 208 units / $10,277 / −$2,465 / N/S 4.17**, refresh **$7,324**, 0 causality violations. Split book, one stop at 28% and one at 60%: **111 / 222 units / $10,599 / −$2,322 / N/S 4.57**, refresh **$6,702**, 0 causality violations. The split book is ahead on full-sample net and N/S. The 2024+ refresh is lower. Research only. Unpromoted. Hub `live/state/nas100_h4_p75_split_stop/`. Ledger `brl_bf5158f76193`.
 - Research only. No live/demo/daemon/funding change.
 
 ## 2026-12-26 — Stop repeated CFD daily P75 completion emails

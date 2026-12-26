@@ -92,7 +92,9 @@ def write_report(rows: List[Dict], ledger_id: str) -> str:
     lines.extend(
         [
             "",
-            "Split stop beats the two-contract 60% book on net and N/S: %s." % ("yes" if beat else "no"),
+            "Split stop beats the two-contract 60 percent book on net and N/S: %s." % ("yes" if beat else "no"),
+            "Split refresh net $%.1f versus baseline refresh net $%.1f."
+            % (float(split.get("refresh_net_usd") or 0), float(base.get("refresh_net_usd") or 0)),
             "2024+ refresh is selection-conditioned.",
             "Stance: RESEARCH ONLY.",
             "DSR %s" % DSR_ID,
