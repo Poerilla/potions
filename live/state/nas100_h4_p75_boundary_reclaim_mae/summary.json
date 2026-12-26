@@ -1,0 +1,28 @@
+[
+  {
+    "book": "full-range stop, one trade",
+    "winners": 45,
+    "reentered_range": 43,
+    "never_reentered": 2,
+    "median_frac": 0.28467908902691225,
+    "p75_frac": 0.4847213900539234,
+    "p90_frac": 0.7377125692980779,
+    "max_frac": 0.8326605504587176,
+    "past_50": 11,
+    "past_60": 8,
+    "median_mae_pts": 83.97499999999854
+  },
+  {
+    "book": "60% stop, second reclaim after a stop",
+    "winners": 45,
+    "reentered_range": 43,
+    "never_reentered": 2,
+    "median_frac": 0.19198312236286433,
+    "p75_frac": 0.3248656570591112,
+    "p90_frac": 0.4614888859295727,
+    "max_frac": 0.5486111111111097,
+    "past_50": 3,
+    "past_60": 0,
+    "median_mae_pts": 70.30000000000109
+  }
+]

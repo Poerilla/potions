@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 reclaim charts and winner MAE
+
+- Charted and emailed all 104 fills of the 60% stop plus second-reclaim book. Hub `live/state/nas100_h4_p75_boundary_reclaim_stops/`.
+- Winner MAE on the full-range boundary-reclaim book: 43 / 45 winners re-entered the P75 range. Median penetration 28%, and 8 winners went past 60% and still won. Hub `live/state/nas100_h4_p75_boundary_reclaim_mae/`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 stop and reentry screen
 
 - Added research `stop_frac` and `reentry_after_stop` on `mtf_parent_entry`. The second reclaim is allowed only after a stop, on the same range and side, and ordinary arms stay at one trade per range.

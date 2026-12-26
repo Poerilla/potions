@@ -1,0 +1,115 @@
+# NAS100 4-hour P75 boundary reclaim, 60% stop, second reclaim after a stop
+
+Research only. Engine+PaperBroker fills from `nas100_h4p75_E1_R0_boundary_reclaim_sl60_re2`.
+
+Stop is 60% of the P75 range in from the broken boundary. Target stays the original 1R.
+A second same-side reclaim is allowed only after a stop, on a later bar.
+
+Book: 104 trades, net $5138. Second-reclaim fills: 17.
+
+| idx | trade | side | reclaim | exit | net | chart |
+|---:|---|---|---|---|---:|---|
+| 1 | `r1_long_2017-04-24T04:59:00-04:00` | long | first | target | 66 | [001_win_long_first_r1_long_2017-04-24T045900-0400.png](charts_sl60_re2/001_win_long_first_r1_long_2017-04-24T045900-0400.png) |
+| 2 | `r2_short_2017-05-18T08:59:00-04:00` | short | first | stop | -45 | [002_loss_short_first_r2_short_2017-05-18T085900-0400.png](charts_sl60_re2/002_loss_short_first_r2_short_2017-05-18T085900-0400.png) |
+| 3 | `r3_short_2017-07-03T12:59:00-04:00` | short | first | stop | -68 | [003_loss_short_first_r3_short_2017-07-03T125900-0400.png](charts_sl60_re2/003_loss_short_first_r3_short_2017-07-03T125900-0400.png) |
+| 4 | `r4_short_2017-07-27T16:59:00-04:00` | short | first | stop | -54 | [004_loss_short_first_r4_short_2017-07-27T165900-0400.png](charts_sl60_re2/004_loss_short_first_r4_short_2017-07-27T165900-0400.png) |
+| 5 | `r4_short_2017-08-08T18:00:00-04:00_re2` | short | second | target | 83 | [005_win_short_re2_r4_short_2017-08-08T180000-0400_re2.png](charts_sl60_re2/005_win_short_re2_r4_short_2017-08-08T180000-0400_re2.png) |
+| 6 | `r5_long_2017-10-27T16:59:00-04:00` | long | first | target | 87 | [006_win_long_first_r5_long_2017-10-27T165900-0400.png](charts_sl60_re2/006_win_long_first_r5_long_2017-10-27T165900-0400.png) |
+| 7 | `r6_short_2017-12-04T15:59:00-05:00` | short | first | stop | -84 | [007_loss_short_first_r6_short_2017-12-04T155900-0500.png](charts_sl60_re2/007_loss_short_first_r6_short_2017-12-04T155900-0500.png) |
+| 8 | `r7_long_2018-01-02T15:59:00-05:00` | long | first | target | 64 | [008_win_long_first_r7_long_2018-01-02T155900-0500.png](charts_sl60_re2/008_win_long_first_r7_long_2018-01-02T155900-0500.png) |
+| 9 | `r8_short_2018-02-05T19:59:00-05:00` | short | first | stop | -165 | [009_loss_short_first_r8_short_2018-02-05T195900-0500.png](charts_sl60_re2/009_loss_short_first_r8_short_2018-02-05T195900-0500.png) |
+| 10 | `r8_short_2018-02-08T10:55:00-05:00_re2` | short | second | target | 265 | [010_win_short_re2_r8_short_2018-02-08T105500-0500_re2.png](charts_sl60_re2/010_win_short_re2_r8_short_2018-02-08T105500-0500_re2.png) |
+| 11 | `r9_short_2018-04-25T00:59:00-04:00` | short | first | stop | -108 | [011_loss_short_first_r9_short_2018-04-25T005900-0400.png](charts_sl60_re2/011_loss_short_first_r9_short_2018-04-25T005900-0400.png) |
+| 12 | `r10_long_2018-07-17T16:59:00-04:00` | long | first | stop | -82 | [012_loss_long_first_r10_long_2018-07-17T165900-0400.png](charts_sl60_re2/012_loss_long_first_r10_long_2018-07-17T165900-0400.png) |
+| 13 | `r10_long_2018-07-23T16:07:00-04:00_re2` | long | second | stop | -80 | [013_loss_long_re2_r10_long_2018-07-23T160700-0400_re2.png](charts_sl60_re2/013_loss_long_re2_r10_long_2018-07-23T160700-0400_re2.png) |
+| 14 | `r11_short_2018-07-29T20:59:00-04:00` | short | first | stop | -106 | [014_loss_short_first_r11_short_2018-07-29T205900-0400.png](charts_sl60_re2/014_loss_short_first_r11_short_2018-07-29T205900-0400.png) |
+| 15 | `r12_long_2018-08-29T16:59:00-04:00` | long | first | stop | -47 | [015_loss_long_first_r12_long_2018-08-29T165900-0400.png](charts_sl60_re2/015_loss_long_first_r12_long_2018-08-29T165900-0400.png) |
+| 16 | `r13_short_2018-09-07T08:59:00-04:00` | short | first | stop | -78 | [016_loss_short_first_r13_short_2018-09-07T085900-0400.png](charts_sl60_re2/016_loss_short_first_r13_short_2018-09-07T085900-0400.png) |
+| 17 | `r13_short_2018-09-11T09:32:00-04:00_re2` | short | second | stop | -80 | [017_loss_short_re2_r13_short_2018-09-11T093200-0400_re2.png](charts_sl60_re2/017_loss_short_re2_r13_short_2018-09-11T093200-0400_re2.png) |
+| 18 | `r17_short_2018-10-11T00:59:00-04:00` | short | first | stop | -163 | [018_loss_short_first_r17_short_2018-10-11T005900-0400.png](charts_sl60_re2/018_loss_short_first_r17_short_2018-10-11T005900-0400.png) |
+| 19 | `r19_short_2018-12-05T19:59:00-05:00` | short | first | target | 200 | [019_win_short_first_r19_short_2018-12-05T195900-0500.png](charts_sl60_re2/019_win_short_first_r19_short_2018-12-05T195900-0500.png) |
+| 20 | `r20_short_2019-03-07T11:59:00-05:00` | short | first | stop | -75 | [020_loss_short_first_r20_short_2019-03-07T115900-0500.png](charts_sl60_re2/020_loss_short_first_r20_short_2019-03-07T115900-0500.png) |
+| 21 | `r21_long_2019-04-23T18:00:00-04:00` | long | first | stop | -58 | [021_loss_long_first_r21_long_2019-04-23T180000-0400.png](charts_sl60_re2/021_loss_long_first_r21_long_2019-04-23T180000-0400.png) |
+| 22 | `r21_long_2019-04-26T15:02:00-04:00_re2` | long | second | stop | -56 | [022_loss_long_re2_r21_long_2019-04-26T150200-0400_re2.png](charts_sl60_re2/022_loss_long_re2_r21_long_2019-04-26T150200-0400_re2.png) |
+| 23 | `r22_short_2019-07-17T20:59:00-04:00` | short | first | stop | -48 | [023_loss_short_first_r22_short_2019-07-17T205900-0400.png](charts_sl60_re2/023_loss_short_first_r22_short_2019-07-17T205900-0400.png) |
+| 24 | `r23_long_2019-07-22T20:59:00-04:00` | long | first | target | 104 | [024_win_long_first_r23_long_2019-07-22T205900-0400.png](charts_sl60_re2/024_win_long_first_r23_long_2019-07-22T205900-0400.png) |
+| 25 | `r24_short_2019-08-01T20:59:00-04:00` | short | first | target | 210 | [025_win_short_first_r24_short_2019-08-01T205900-0400.png](charts_sl60_re2/025_win_short_first_r24_short_2019-08-01T205900-0400.png) |
+| 26 | `r26_short_2019-09-25T04:59:00-04:00` | short | first | stop | -111 | [026_loss_short_first_r26_short_2019-09-25T045900-0400.png](charts_sl60_re2/026_loss_short_first_r26_short_2019-09-25T045900-0400.png) |
+| 27 | `r26_short_2019-09-27T12:56:00-04:00_re2` | short | second | stop | -117 | [027_loss_short_re2_r26_short_2019-09-27T125600-0400_re2.png](charts_sl60_re2/027_loss_short_re2_r26_short_2019-09-27T125600-0400_re2.png) |
+| 28 | `r27_short_2019-12-03T07:59:00-05:00` | short | first | stop | -92 | [028_loss_short_first_r27_short_2019-12-03T075900-0500.png](charts_sl60_re2/028_loss_short_first_r27_short_2019-12-03T075900-0500.png) |
+| 29 | `r28_long_2020-06-07T20:59:00-04:00` | long | first | target | 193 | [029_win_long_first_r28_long_2020-06-07T205900-0400.png](charts_sl60_re2/029_win_long_first_r28_long_2020-06-07T205900-0400.png) |
+| 30 | `r29_short_2020-06-11T16:59:00-04:00` | short | first | target | 273 | [030_win_short_first_r29_short_2020-06-11T165900-0400.png](charts_sl60_re2/030_win_short_first_r29_short_2020-06-11T165900-0400.png) |
+| 31 | `r30_short_2020-07-14T08:59:00-04:00` | short | first | stop | -283 | [031_loss_short_first_r30_short_2020-07-14T085900-0400.png](charts_sl60_re2/031_loss_short_first_r30_short_2020-07-14T085900-0400.png) |
+| 32 | `r31_short_2020-09-03T20:59:00-04:00` | short | first | target | 516 | [032_win_short_first_r31_short_2020-09-03T205900-0400.png](charts_sl60_re2/032_win_short_first_r31_short_2020-09-03T205900-0400.png) |
+| 33 | `r32_short_2020-12-10T07:59:00-05:00` | short | first | stop | -173 | [033_loss_short_first_r32_short_2020-12-10T075900-0500.png](charts_sl60_re2/033_loss_short_first_r32_short_2020-12-10T075900-0500.png) |
+| 34 | `r33_short_2021-01-05T23:59:00-05:00` | short | first | stop | -193 | [034_loss_short_first_r33_short_2021-01-05T235900-0500.png](charts_sl60_re2/034_loss_short_first_r33_short_2021-01-05T235900-0500.png) |
+| 35 | `r34_long_2021-05-07T08:59:00-04:00` | long | first | stop | -207 | [035_loss_long_first_r34_long_2021-05-07T085900-0400.png](charts_sl60_re2/035_loss_long_first_r34_long_2021-05-07T085900-0400.png) |
+| 36 | `r35_long_2021-08-05T12:59:00-04:00` | long | first | stop | -195 | [036_loss_long_first_r35_long_2021-08-05T125900-0400.png](charts_sl60_re2/036_loss_long_first_r35_long_2021-08-05T125900-0400.png) |
+| 37 | `r35_long_2021-08-16T15:55:00-04:00_re2` | long | second | stop | -194 | [037_loss_long_re2_r35_long_2021-08-16T155500-0400_re2.png](charts_sl60_re2/037_loss_long_re2_r35_long_2021-08-16T155500-0400_re2.png) |
+| 38 | `r37_long_2021-08-23T16:59:00-04:00` | long | first | target | 203 | [038_win_long_first_r37_long_2021-08-23T165900-0400.png](charts_sl60_re2/038_win_long_first_r37_long_2021-08-23T165900-0400.png) |
+| 39 | `r38_long_2021-08-30T16:59:00-04:00` | long | first | stop | -93 | [039_loss_long_first_r38_long_2021-08-30T165900-0400.png](charts_sl60_re2/039_loss_long_first_r38_long_2021-08-30T165900-0400.png) |
+| 40 | `r39_short_2021-09-14T16:59:00-04:00` | short | first | stop | -106 | [040_loss_short_first_r39_short_2021-09-14T165900-0400.png](charts_sl60_re2/040_loss_short_first_r39_short_2021-09-14T165900-0400.png) |
+| 41 | `r39_short_2021-09-17T09:39:00-04:00_re2` | short | second | target | 170 | [041_win_short_re2_r39_short_2021-09-17T093900-0400_re2.png](charts_sl60_re2/041_win_short_re2_r39_short_2021-09-17T093900-0400_re2.png) |
+| 42 | `r40_long_2021-09-22T12:59:00-04:00` | long | first | target | 240 | [042_win_long_first_r40_long_2021-09-22T125900-0400.png](charts_sl60_re2/042_win_long_first_r40_long_2021-09-22T125900-0400.png) |
+| 43 | `r41_short_2021-09-30T12:59:00-04:00` | short | first | target | 279 | [043_win_short_first_r41_short_2021-09-30T125900-0400.png](charts_sl60_re2/043_win_short_first_r41_short_2021-09-30T125900-0400.png) |
+| 44 | `r42_long_2021-11-03T20:59:00-04:00` | long | first | stop | -120 | [044_loss_long_first_r42_long_2021-11-03T205900-0400.png](charts_sl60_re2/044_loss_long_first_r42_long_2021-11-03T205900-0400.png) |
+| 45 | `r42_long_2021-11-12T11:15:00-05:00_re2` | long | second | target | 194 | [045_win_long_re2_r42_long_2021-11-12T111500-0500_re2.png](charts_sl60_re2/045_win_long_re2_r42_long_2021-11-12T111500-0500_re2.png) |
+| 46 | `r43_short_2021-11-22T23:59:00-05:00` | short | first | target | 214 | [046_win_short_first_r43_short_2021-11-22T235900-0500.png](charts_sl60_re2/046_win_short_first_r43_short_2021-11-22T235900-0500.png) |
+| 47 | `r45_long_2021-12-07T07:59:00-05:00` | long | first | stop | -320 | [047_loss_long_first_r45_long_2021-12-07T075900-0500.png](charts_sl60_re2/047_loss_long_first_r45_long_2021-12-07T075900-0500.png) |
+| 48 | `r45_long_2021-12-15T15:09:00-05:00_re2` | long | second | close | 175 | [048_win_long_re2_r45_long_2021-12-15T150900-0500_re2.png](charts_sl60_re2/048_win_long_re2_r45_long_2021-12-15T150900-0500_re2.png) |
+| 49 | `r47_short_2021-12-16T15:59:00-05:00` | short | first | stop | -253 | [049_loss_short_first_r47_short_2021-12-16T155900-0500.png](charts_sl60_re2/049_loss_short_first_r47_short_2021-12-16T155900-0500.png) |
+| 50 | `r48_short_2022-01-05T23:59:00-05:00` | short | first | target | 380 | [050_win_short_first_r48_short_2022-01-05T235900-0500.png](charts_sl60_re2/050_win_short_first_r48_short_2022-01-05T235900-0500.png) |
+| 51 | `r49_long_2022-04-28T04:59:00-04:00` | long | first | stop | -263 | [051_loss_long_first_r49_long_2022-04-28T045900-0400.png](charts_sl60_re2/051_loss_long_first_r49_long_2022-04-28T045900-0400.png) |
+| 52 | `r50_short_2022-05-05T12:59:00-04:00` | short | first | target | 606 | [052_win_short_first_r50_short_2022-05-05T125900-0400.png](charts_sl60_re2/052_win_short_first_r50_short_2022-05-05T125900-0400.png) |
+| 53 | `r51_long_2022-05-27T04:59:00-04:00` | long | first | target | 414 | [053_win_long_first_r51_long_2022-05-27T045900-0400.png](charts_sl60_re2/053_win_long_first_r51_long_2022-05-27T045900-0400.png) |
+| 54 | `r52_short_2022-08-26T16:59:00-04:00` | short | first | close | 366 | [054_win_short_first_r52_short_2022-08-26T165900-0400.png](charts_sl60_re2/054_win_short_first_r52_short_2022-08-26T165900-0400.png) |
+| 55 | `r54_long_2022-10-13T16:59:00-04:00` | long | first | target | 462 | [055_win_long_first_r54_long_2022-10-13T165900-0400.png](charts_sl60_re2/055_win_long_first_r54_long_2022-10-13T165900-0400.png) |
+| 56 | `r55_long_2022-10-28T16:59:00-04:00` | long | first | stop | -237 | [056_loss_long_first_r55_long_2022-10-28T165900-0400.png](charts_sl60_re2/056_loss_long_first_r55_long_2022-10-28T165900-0400.png) |
+| 57 | `r56_short_2022-11-03T08:59:00-04:00` | short | first | stop | -334 | [057_loss_short_first_r56_short_2022-11-03T085900-0400.png](charts_sl60_re2/057_loss_short_first_r56_short_2022-11-03T085900-0400.png) |
+| 58 | `r57_long_2022-11-10T15:59:00-05:00` | long | first | close | 568 | [058_win_long_first_r57_long_2022-11-10T155900-0500.png](charts_sl60_re2/058_win_long_first_r57_long_2022-11-10T155900-0500.png) |
+| 59 | `r59_short_2022-12-15T15:59:00-05:00` | short | first | target | 279 | [059_win_short_first_r59_short_2022-12-15T155900-0500.png](charts_sl60_re2/059_win_short_first_r59_short_2022-12-15T155900-0500.png) |
+| 60 | `r60_short_2022-12-27T15:59:00-05:00` | short | first | close | -110 | [060_loss_short_first_r60_short_2022-12-27T155900-0500.png](charts_sl60_re2/060_loss_short_first_r60_short_2022-12-27T155900-0500.png) |
+| 61 | `r62_long_2023-01-26T07:59:00-05:00` | long | first | target | 267 | [061_win_long_first_r62_long_2023-01-26T075900-0500.png](charts_sl60_re2/061_win_long_first_r62_long_2023-01-26T075900-0500.png) |
+| 62 | `r63_long_2023-02-01T19:59:00-05:00` | long | first | stop | -285 | [062_loss_long_first_r63_long_2023-02-01T195900-0500.png](charts_sl60_re2/062_loss_long_first_r63_long_2023-02-01T195900-0500.png) |
+| 63 | `r64_long_2023-03-16T16:59:00-04:00` | long | first | target | 366 | [063_win_long_first_r64_long_2023-03-16T165900-0400.png](charts_sl60_re2/063_win_long_first_r64_long_2023-03-16T165900-0400.png) |
+| 64 | `r65_long_2023-05-26T16:59:00-04:00` | long | first | target | 299 | [064_win_long_first_r65_long_2023-05-26T165900-0400.png](charts_sl60_re2/064_win_long_first_r65_long_2023-05-26T165900-0400.png) |
+| 65 | `r66_short_2023-06-07T16:59:00-04:00` | short | first | stop | -189 | [065_loss_short_first_r66_short_2023-06-07T165900-0400.png](charts_sl60_re2/065_loss_short_first_r66_short_2023-06-07T165900-0400.png) |
+| 66 | `r67_short_2023-07-20T16:59:00-04:00` | short | first | stop | -128 | [066_loss_short_first_r67_short_2023-07-20T165900-0400.png](charts_sl60_re2/066_loss_short_first_r67_short_2023-07-20T165900-0400.png) |
+| 67 | `r67_short_2023-07-27T14:13:00-04:00_re2` | short | second | stop | -137 | [067_loss_short_re2_r67_short_2023-07-27T141300-0400_re2.png](charts_sl60_re2/067_loss_short_re2_r67_short_2023-07-27T141300-0400_re2.png) |
+| 68 | `r68_short_2023-08-24T16:59:00-04:00` | short | first | stop | -271 | [068_loss_short_first_r68_short_2023-08-24T165900-0400.png](charts_sl60_re2/068_loss_short_first_r68_short_2023-08-24T165900-0400.png) |
+| 69 | `r69_long_2023-08-29T16:59:00-04:00` | long | first | close | -52 | [069_loss_long_first_r69_long_2023-08-29T165900-0400.png](charts_sl60_re2/069_loss_long_first_r69_long_2023-08-29T165900-0400.png) |
+| 70 | `r71_short_2023-09-20T20:59:00-04:00` | short | first | stop | -160 | [070_loss_short_first_r71_short_2023-09-20T205900-0400.png](charts_sl60_re2/070_loss_short_first_r71_short_2023-09-20T205900-0400.png) |
+| 71 | `r72_long_2023-11-14T19:59:00-05:00` | long | first | target | 324 | [071_win_long_first_r72_long_2023-11-14T195900-0500.png](charts_sl60_re2/071_win_long_first_r72_long_2023-11-14T195900-0500.png) |
+| 72 | `r73_short_2023-12-04T11:59:00-05:00` | short | first | stop | -135 | [072_loss_short_first_r73_short_2023-12-04T115900-0500.png](charts_sl60_re2/072_loss_short_first_r73_short_2023-12-04T115900-0500.png) |
+| 73 | `r73_short_2023-12-06T15:11:00-05:00_re2` | short | second | stop | -140 | [073_loss_short_re2_r73_short_2023-12-06T151100-0500_re2.png](charts_sl60_re2/073_loss_short_re2_r73_short_2023-12-06T151100-0500_re2.png) |
+| 74 | `r74_long_2023-12-13T19:59:00-05:00` | long | first | stop | -140 | [074_loss_long_first_r74_long_2023-12-13T195900-0500.png](charts_sl60_re2/074_loss_long_first_r74_long_2023-12-13T195900-0500.png) |
+| 75 | `r74_long_2023-12-15T04:19:00-05:00_re2` | long | second | target | 228 | [075_win_long_re2_r74_long_2023-12-15T041900-0500_re2.png](charts_sl60_re2/075_win_long_re2_r74_long_2023-12-15T041900-0500_re2.png) |
+| 76 | `r75_long_2023-12-26T11:59:00-05:00` | long | first | stop | -184 | [076_loss_long_first_r75_long_2023-12-26T115900-0500.png](charts_sl60_re2/076_loss_long_first_r75_long_2023-12-26T115900-0500.png) |
+| 77 | `r76_short_2024-01-02T11:59:00-05:00` | short | first | stop | -137 | [077_loss_short_first_r76_short_2024-01-02T115900-0500.png](charts_sl60_re2/077_loss_short_first_r76_short_2024-01-02T115900-0500.png) |
+| 78 | `r77_long_2024-01-18T11:59:00-05:00` | long | first | target | 288 | [078_win_long_first_r77_long_2024-01-18T115900-0500.png](charts_sl60_re2/078_win_long_first_r77_long_2024-01-18T115900-0500.png) |
+| 79 | `r78_long_2024-02-21T23:59:00-05:00` | long | first | target | 373 | [079_win_long_first_r78_long_2024-02-21T235900-0500.png](charts_sl60_re2/079_win_long_first_r78_long_2024-02-21T235900-0500.png) |
+| 80 | `r79_long_2024-03-07T11:59:00-05:00` | long | first | target | 263 | [080_win_long_first_r79_long_2024-03-07T115900-0500.png](charts_sl60_re2/080_win_long_first_r79_long_2024-03-07T115900-0500.png) |
+| 81 | `r80_long_2024-03-18T08:59:00-04:00` | long | first | stop | -151 | [081_loss_long_first_r80_long_2024-03-18T085900-0400.png](charts_sl60_re2/081_loss_long_first_r80_long_2024-03-18T085900-0400.png) |
+| 82 | `r80_long_2024-03-19T12:44:00-04:00_re2` | long | second | target | 242 | [082_win_long_re2_r80_long_2024-03-19T124400-0400_re2.png](charts_sl60_re2/082_win_long_re2_r80_long_2024-03-19T124400-0400_re2.png) |
+| 83 | `r81_long_2024-03-20T20:59:00-04:00` | long | first | stop | -186 | [083_loss_long_first_r81_long_2024-03-20T205900-0400.png](charts_sl60_re2/083_loss_long_first_r81_long_2024-03-20T205900-0400.png) |
+| 84 | `r81_long_2024-04-04T08:48:00-04:00_re2` | long | second | stop | -183 | [084_loss_long_re2_r81_long_2024-04-04T084800-0400_re2.png](charts_sl60_re2/084_loss_long_re2_r81_long_2024-04-04T084800-0400_re2.png) |
+| 85 | `r83_short_2024-04-18T12:59:00-04:00` | short | first | target | 350 | [085_win_short_first_r83_short_2024-04-18T125900-0400.png](charts_sl60_re2/085_win_short_first_r83_short_2024-04-18T125900-0400.png) |
+| 86 | `r84_long_2024-04-26T12:59:00-04:00` | long | first | stop | -223 | [086_loss_long_first_r84_long_2024-04-26T125900-0400.png](charts_sl60_re2/086_loss_long_first_r84_long_2024-04-26T125900-0400.png) |
+| 87 | `r85_long_2024-05-15T16:59:00-04:00` | long | first | close | 167 | [087_win_long_first_r85_long_2024-05-15T165900-0400.png](charts_sl60_re2/087_win_long_first_r85_long_2024-05-15T165900-0400.png) |
+| 88 | `r87_long_2024-06-03T00:59:00-04:00` | long | first | target | 414 | [088_win_long_first_r87_long_2024-06-03T005900-0400.png](charts_sl60_re2/088_win_long_first_r87_long_2024-06-03T005900-0400.png) |
+| 89 | `r88_short_2024-07-11T16:59:00-04:00` | short | first | stop | -302 | [089_loss_short_first_r88_short_2024-07-11T165900-0400.png](charts_sl60_re2/089_loss_short_first_r88_short_2024-07-11T165900-0400.png) |
+| 90 | `r88_short_2024-07-17T03:06:00-04:00_re2` | short | second | target | 475 | [090_win_short_re2_r88_short_2024-07-17T030600-0400_re2.png](charts_sl60_re2/090_win_short_re2_r88_short_2024-07-17T030600-0400_re2.png) |
+| 91 | `r89_long_2024-07-31T08:59:00-04:00` | long | first | close | -246 | [091_loss_long_first_r89_long_2024-07-31T085900-0400.png](charts_sl60_re2/091_loss_long_first_r89_long_2024-07-31T085900-0400.png) |
+| 92 | `r91_short_2024-09-03T16:59:00-04:00` | short | first | target | 355 | [092_win_short_first_r91_short_2024-09-03T165900-0400.png](charts_sl60_re2/092_win_short_first_r91_short_2024-09-03T165900-0400.png) |
+| 93 | `r92_short_2024-09-06T16:59:00-04:00` | short | first | stop | -333 | [093_loss_short_first_r92_short_2024-09-06T165900-0400.png](charts_sl60_re2/093_loss_short_first_r92_short_2024-09-06T165900-0400.png) |
+| 94 | `r93_long_2024-11-24T18:00:00-05:00` | long | first | target | 377 | [094_win_long_first_r93_long_2024-11-24T180000-0500.png](charts_sl60_re2/094_win_long_first_r93_long_2024-11-24T180000-0500.png) |
+| 95 | `r95_long_2024-12-11T15:59:00-05:00` | long | first | target | 333 | [095_win_long_first_r95_long_2024-12-11T155900-0500.png](charts_sl60_re2/095_win_long_first_r95_long_2024-12-11T155900-0500.png) |
+| 96 | `r97_long_2024-12-24T07:59:00-05:00` | long | first | close | -223 | [096_loss_long_first_r97_long_2024-12-24T075900-0500.png](charts_sl60_re2/096_loss_long_first_r97_long_2024-12-24T075900-0500.png) |
+| 97 | `r99_short_2025-01-13T03:59:00-05:00` | short | first | stop | -275 | [097_loss_short_first_r99_short_2025-01-13T035900-0500.png](charts_sl60_re2/097_loss_short_first_r99_short_2025-01-13T035900-0500.png) |
+| 98 | `r99_short_2025-01-14T11:41:00-05:00_re2` | short | second | stop | -269 | [098_loss_short_re2_r99_short_2025-01-14T114100-0500_re2.png](charts_sl60_re2/098_loss_short_re2_r99_short_2025-01-14T114100-0500_re2.png) |
+| 99 | `r100_short_2025-02-23T18:00:00-05:00` | short | first | target | 309 | [099_win_short_first_r100_short_2025-02-23T180000-0500.png](charts_sl60_re2/099_win_short_first_r100_short_2025-02-23T180000-0500.png) |
+| 100 | `r101_short_2025-03-03T15:59:00-05:00` | short | first | target | 506 | [100_win_short_first_r101_short_2025-03-03T155900-0500.png](charts_sl60_re2/100_win_short_first_r101_short_2025-03-03T155900-0500.png) |
+| 101 | `r102_short_2025-03-26T16:59:00-04:00` | short | first | target | 360 | [101_win_short_first_r102_short_2025-03-26T165900-0400.png](charts_sl60_re2/101_win_short_first_r102_short_2025-03-26T165900-0400.png) |
+| 102 | `r103_short_2025-03-28T16:59:00-04:00` | short | first | stop | -297 | [102_loss_short_first_r103_short_2025-03-28T165900-0400.png](charts_sl60_re2/102_loss_short_first_r103_short_2025-03-28T165900-0400.png) |
+| 103 | `r104_long_2025-04-24T16:59:00-04:00` | long | first | target | 1869 | [103_win_long_first_r104_long_2025-04-24T165900-0400.png](charts_sl60_re2/103_win_long_first_r104_long_2025-04-24T165900-0400.png) |
+| 104 | `r105_short_2025-08-19T20:59:00-04:00` | short | first | stop | -193 | [104_loss_short_first_r105_short_2025-08-19T205900-0400.png](charts_sl60_re2/104_loss_short_first_r105_short_2025-08-19T205900-0400.png) |

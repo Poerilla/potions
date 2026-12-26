@@ -615,3 +615,6 @@ Append-only research/platform progress notes.
 [2026-12-26T01:55Z] NAS100 4h P75 boundary reclaim COMPLETE. E0 88 / $4,216 / N/S 2.03. Boundary reclaim 86 / $3,908 / N/S 2.41, exp/opp $42.02 vs E0 $45.83. Baseline retain. Charted all 86 fills and emailed. Hub live/state/nas100_h4_p75_boundary_reclaim/. Research only. No live/demo/funding/config change.
 
 [2026-12-26T05:18Z] NAS100 4h P75 stop and reentry screen COMPLETE. Baseline 86 / $3,908 / N/S 2.41. Stop 60% one trade 87 / $4,492 / N/S 3.79. Stop 60% plus one stop reentry 104 / $5,138 / -$1,232 / N/S 4.17, 0 causality violations. Research candidate only. Hub live/state/nas100_h4_p75_boundary_reclaim_stops/. Ledger brl_131356cc5c8f. Email sent. No live/demo/funding/config change.
+
+[2026-12-26T12:47Z] NAS100 4h P75 60% stop reentry charts COMPLETE. Charted and emailed all 104 fills. Hub live/state/nas100_h4_p75_boundary_reclaim_stops/. Ledger brl_86392a42c43b.
+[2026-12-26T12:46Z] NAS100 4h P75 boundary-reclaim winner MAE COMPLETE. Full-range winners 45: median penetration 28% of range, 8 went past 60% and still won. Hub live/state/nas100_h4_p75_boundary_reclaim_mae/. Ledger brl_044f435b0185. Email sent. No live/demo/funding/config change.

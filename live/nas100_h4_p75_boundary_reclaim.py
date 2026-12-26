@@ -154,7 +154,7 @@ def load_trades(sid: str = BR_SID) -> pd.DataFrame:
     return trades
 
 
-def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
+def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path, title_prefix: str = "NAS100 4h P75 + M1 boundary reclaim E1/R0") -> Dict:
     start_anchors = [_ts(rec["arm_ts"]), _ts(rec["entry_ts"])]
     if pd.notna(rec.get("submit_ts")):
         start_anchors.append(_ts(rec["submit_ts"]))
@@ -204,8 +204,8 @@ def plot_trade(m1: pd.DataFrame, rec: pd.Series, out_png: Path) -> Dict:
     )
     tf = "1m" if minutes == 1 else "%dm" % minutes
     ax.set_title(
-        "NAS100 4h P75 + M1 boundary reclaim E1/R0 — %s %s $%.0f  %s  (%s candles)"
-        % (rec["trade_id"], rec["side"], float(rec["net_usd"]), rec["exit_reason"], tf),
+        "%s — %s %s $%.0f  %s  (%s candles)"
+        % (title_prefix, rec["trade_id"], rec["side"], float(rec["net_usd"]), rec["exit_reason"], tf),
         fontsize=12,
         weight="bold",
     )
