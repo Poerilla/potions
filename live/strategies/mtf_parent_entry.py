@@ -81,6 +81,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "scale_adds": "",
             "scale_budget_units": 0,
             "cancel_if_target_before_entry": False,
+            "split_stop_fracs": "",
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -120,6 +121,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._delay_closed = False
         self._adds_done: List[float] = []
         self._entry_fill_ts = ""
+        self._attempt_stopped = False
         self._cache = None
         cache_path = str(self.config.get("pattern_cache") or "")
         pattern_id = str(self.config.get("pattern_id") or "")
@@ -306,6 +308,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._delay_closed = False
             self._adds_done = []
             self._entry_fill_ts = ""
+            self._attempt_stopped = False
             self._rng_lo = completed.get("rng_lo")
             self._rng_hi = completed.get("rng_hi")
             self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
@@ -846,12 +849,15 @@ class MtfParentEntryStrategy(StrategyPlugin):
             ]
             return StrategyActions(orders, cancels, [], [], [])
         if fill.reason != "entry":
+            if str(fill.reason) in {"stop", "sl"}:
+                self._attempt_stopped = True
             if context.position_quantity == 0:
                 self._trades_this_range += 1
                 self._log(event="exit", opp_id=self._opp_id, ts=fill.ts, price=fill.price, reason=fill.reason)
                 cap = int(self.config.get("max_trades_per_range") or 0)
-                stopped = str(fill.reason) in {"stop", "sl"}
+                stopped = self._attempt_stopped or str(fill.reason) in {"stop", "sl"}
                 allow_reentry = bool(self.config.get("reentry_after_stop")) and stopped and self._trades_this_range == 1
+                self._attempt_stopped = False
                 if allow_reentry and self._opp_side:
                     self._reentry_ready = True
                     self._reentry_after_ts = str(fill.ts)
@@ -866,6 +872,10 @@ class MtfParentEntryStrategy(StrategyPlugin):
         exit_side = "sell" if side == "buy" else "buy"
         qty = abs(int(fill.quantity))
         self._entry_fill_ts = str(fill.ts)
+        self._attempt_stopped = False
+        split = [float(part) for part in str(self.config.get("split_stop_fracs") or "").split(",") if part.strip()]
+        if split:
+            return self._split_brackets(fill, side, exit_side, split)
         self._log(event="entry", opp_id=self._opp_id, ts=fill.ts, price=fill.price, stop=stop_px, target=target_px, reason="filled")
         oco = f"{fill.trade_id}_x"
         orders = [
@@ -902,6 +912,56 @@ class MtfParentEntryStrategy(StrategyPlugin):
                 live_after_ts=fill.ts,
             ),
         ]
+        return StrategyActions(orders, [], [], [], [])
+
+    def _split_brackets(self, fill, side: str, exit_side: str, fracs: List[float]) -> StrategyActions:
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        target_px = float(self._orig_target)
+        orders = []
+        for index, frac in enumerate(fracs):
+            if self._opp_side == "long":
+                stop_px = float(self._rng_hi) - float(frac) * width
+            else:
+                stop_px = float(self._rng_lo) + float(frac) * width
+            oco = "%s_x_%d" % (fill.trade_id, index)
+            orders.append(
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=fill.trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=exit_side,
+                    order_type="stop",
+                    quantity=1,
+                    stop_price=stop_px,
+                    reason="sl",
+                    requires_verification=False,
+                    reduce_only=True,
+                    bracket_role="stop",
+                    oco_group=oco,
+                    live_after_ts=fill.ts,
+                )
+            )
+            orders.append(
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=fill.trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=exit_side,
+                    order_type="limit",
+                    quantity=1,
+                    limit_price=target_px,
+                    reason="tp",
+                    requires_verification=False,
+                    reduce_only=True,
+                    bracket_role="target",
+                    oco_group=oco,
+                    live_after_ts=fill.ts,
+                )
+            )
+            self._log(event="bracket", opp_id=self._opp_id, ts=fill.ts, price=fill.price, stop=stop_px, target=target_px, reason="split_%.2f" % frac)
+        _ = side
         return StrategyActions(orders, [], [], [], [])
 
     def _scale_levels(self) -> List[float]:

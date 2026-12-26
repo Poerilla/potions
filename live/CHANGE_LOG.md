@@ -1,5 +1,10 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 split-stop reclaim
+
+- Started a two-contract boundary-reclaim replay. One contract stops at 28% of the range, the other at 60%. One re-entry uses the same two-contract mechanics. Baseline is two contracts both stopped at 60%. Hub `live/state/nas100_h4_p75_split_stop/`. Ledger `brl_bf5158f76193`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — Stop repeated CFD daily P75 completion emails
 
 - The 30-minute monitor was relaunching the already completed CFD daily P75 pilot whenever no `live.mtf_entry_research` process was alive. Each relaunch skipped finished books and emailed the same completion report.
