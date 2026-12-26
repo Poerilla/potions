@@ -1,5 +1,8 @@
 # MNQ ORB — Strategy tracker (research notes)
 
+> **2026-12-26 — NAS100 4-hour P75 delayed-entry screen.**
+> Research only. Reentry off, original stop, risk budget 10 units times range width. Immediate E0 **88 / $42,161 / −$20,784 / N/S 2.03**. 10% delay **73 / $51,664 / −$18,278 / N/S 2.83**, expectancy **$543.83**, and it beat the 832-minute control **88 / $28,700 / N/S 1.42**. 20% delay **65 / $25,631 / N/S 1.08** did not beat its 1052-minute control **87 / $37,597 / N/S 1.76**. **Research only. Unpromoted.** The 60% stop scale-in sweep now uses a matched 10% delayed entry as its price control. Hub: [`../../live/state/nas100_h4_p75_delayed_entry/SUMMARY.md`](../../live/state/nas100_h4_p75_delayed_entry/SUMMARY.md). Ledger `brl_d9e0f9dfd260`.
+
 > **2026-12-26 — NAS100 4-hour P75 boundary-reclaim winner MAE.**
 > Research only. On the full-range one-trade book, 45 winners: 43 re-entered the P75 range. Median penetration **28%** of range width, p75 **48%**, p90 **74%**, max **83%**. **8 / 45** winners traded back through 60% of the range and still won. The 60% stop book also has 45 winners, and none can show penetration past its stop. Hub: [`../../live/state/nas100_h4_p75_boundary_reclaim_mae/SUMMARY.md`](../../live/state/nas100_h4_p75_boundary_reclaim_mae/SUMMARY.md). Ledger `brl_044f435b0185`. Charted and emailed all 104 fills of the 60% stop plus second-reclaim book. Ledger `brl_86392a42c43b`.
 

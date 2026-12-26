@@ -498,7 +498,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
         if pd.Timestamp(bar.ts) <= pd.Timestamp(self._arm_ts):
             return StrategyActions.empty()
         side = self._opp_side
-        stop = float(self._orig_stop)
+        stop = float(self._stop_price())
         target = float(self._orig_target)
         hit_stop = float(bar.low) <= stop if side == "long" else float(bar.high) >= stop
         hit_target = float(bar.high) >= target if side == "long" else float(bar.low) <= target
@@ -538,7 +538,10 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, reason="target_already_reached")
             return StrategyActions.empty()
         stop_px, target_px = self._risk_prices(expected_px, None, None)
-        qty = self._sized_qty(expected_px)
+        if float(self.config.get("scale_budget_units") or 0) > 0:
+            qty = self._entry_qty(expected_px)
+        else:
+            qty = self._sized_qty(expected_px)
         if stop_px is None or target_px is None or qty <= 0:
             self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="invalid_delay_geometry")
             return StrategyActions.empty()

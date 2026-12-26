@@ -1,5 +1,12 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 60% stop scale-in sweep
+
+- Started the frozen scale-in sweep on the 60% stop book, reentry off: boundary only, 10% add, 20% add, and 10% plus 20% adds.
+- The 10% delayed entry is an explicit control on the same stop, target, and risk budget. Hub `live/state/nas100_h4_p75_sl60_scalein/`. Ledger `brl_f339d4d29872`.
+- The earlier full-range delayed-entry screen is complete. The 10% delay beat its time control. The 20% delay did not. Hub `live/state/nas100_h4_p75_delayed_entry/`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 target cancel and breakout OCO
 
 - Queued the breakout OCO comparison first, then the first-entry target-cancel replay after that OCO comparison. Both use the 60% stop. Hub `live/state/nas100_h4_p75_target_cancel/`. Ledger `brl_4e92de6748ba`.

@@ -630,3 +630,5 @@ Append-only research/platform progress notes.
 [2026-12-26T15:00Z] Queued NAS100 4h P75 target-cancel replay and breakout OCO comparison, 60% stop. Hub live/state/nas100_h4_p75_target_cancel/. Ledger brl_4e92de6748ba. Research only.
 
 [2026-12-26T15:00Z] Queued breakout OCO comparison after delayed-entry, then the first-entry target-cancel replay after that OCO comparison. Hub live/state/nas100_h4_p75_target_cancel/. Research only.
+
+[2026-12-26T15:18Z] NAS100 4h P75 delayed-entry screen COMPLETE. 10% delay 73 / $51,664 / N/S 2.83 beat its time control. 20% delay did not. Started the 60% stop scale-in sweep with a matched 10% delayed-entry control. Hub live/state/nas100_h4_p75_sl60_scalein/. Ledger brl_f339d4d29872. Research only.

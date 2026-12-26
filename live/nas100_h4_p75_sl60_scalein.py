@@ -1,6 +1,6 @@
-"""NAS100 4-hour P75 60% stop risk-neutral scale-in screen.
+"""NAS100 4-hour P75 60% stop risk-neutral scale-in sweep.
 
-Research only. Reentry stays off. First attempt only.
+Research only. Reentry stays off. The 10% delayed entry is the price control.
 
   python -m live.nas100_h4_p75_sl60_scalein --email --workers 1
 """
@@ -20,12 +20,15 @@ from .run_ledger import begin_run, complete_run, fail_run
 REPO = Path(__file__).resolve().parents[1]
 HUB = REPO / "live" / "state" / "nas100_h4_p75_sl60_scalein"
 M1_PATH = REPO / "fx" / "nas100_1m.csv"
-DSR_ID = "TRL-NAS100-H4P75-SL60-ADD30-20261226"
+DSR_ID = "TRL-NAS100-H4P75-SL60-SCALEIN-20261226"
 TICK = 0.25
 
 VARIANTS = [
-    {"sid": "nas100_h4p75_sl60_re2_boundary", "scale_adds": ""},
-    {"sid": "nas100_h4p75_sl60_re2_add30", "scale_adds": "0.30"},
+    {"sid": "nas100_h4p75_sl60_boundary", "pattern_id": "boundary_reclaim", "scale_adds": "", "delay_mode": "", "penetration_frac": 0.0},
+    {"sid": "nas100_h4p75_sl60_add10", "pattern_id": "boundary_reclaim", "scale_adds": "0.10", "delay_mode": "", "penetration_frac": 0.0},
+    {"sid": "nas100_h4p75_sl60_add20", "pattern_id": "boundary_reclaim", "scale_adds": "0.20", "delay_mode": "", "penetration_frac": 0.0},
+    {"sid": "nas100_h4p75_sl60_add10_20", "pattern_id": "boundary_reclaim", "scale_adds": "0.10,0.20", "delay_mode": "", "penetration_frac": 0.0},
+    {"sid": "nas100_h4p75_sl60_delay10", "pattern_id": "", "scale_adds": "", "delay_mode": "penetration", "penetration_frac": 0.10},
 ]
 
 
@@ -43,7 +46,7 @@ def _payload(variant: Dict) -> Dict:
         "config": {
             "parent": "h4_p75",
             "exec_timeframe": "1m",
-            "pattern_id": "boundary_reclaim",
+            "pattern_id": variant["pattern_id"],
             "entry_model": "E1",
             "risk_model": "R0",
             "sides": "both",
@@ -53,22 +56,26 @@ def _payload(variant: Dict) -> Dict:
             "pattern_cache": "",
             "opportunity_log": str(HUB / "opps" / ("%s.csv" % sid)),
             "stop_frac": 0.60,
-            "reentry_after_stop": True,
+            "reentry_after_stop": False,
             "scale_adds": variant["scale_adds"],
             "scale_budget_units": 10,
             "max_qty": 20,
+            "delay_mode": variant["delay_mode"],
+            "penetration_frac": variant["penetration_frac"],
         },
     }
 
 
 def write_report(rows: List[Dict], ledger_id: str) -> str:
     by_id = {row["strategy_id"]: row for row in rows}
-    base = by_id["nas100_h4p75_sl60_re2_boundary"]
+    base = by_id["nas100_h4p75_sl60_boundary"]
+    delay = by_id["nas100_h4p75_sl60_delay10"]
     lines = [
-        "NAS100 4-hour P75 60% stop first-attempt 30% add",
+        "NAS100 4-hour P75 60% stop scale-in sweep",
         "",
         "Research only. Hub: %s" % HUB,
-        "Second attempt unchanged. Add only on the first attempt. Budget is 10 units times the boundary-to-stop distance.",
+        "Reentry off. Budget is 10 units times the boundary-to-60%-stop distance.",
+        "The 10% delayed entry is the explicit price control. It uses the same stop, target, and budget.",
         "",
         "Book | Trades | Units | Net | Stress | N/S | Exp/opp | Refresh | Causality",
     ]
@@ -89,11 +96,12 @@ def write_report(rows: List[Dict], ledger_id: str) -> str:
             )
         )
     lines.append("")
-    for variant in VARIANTS[1:]:
+    for variant in VARIANTS[1:4]:
         row = by_id[variant["sid"]]
-        beat = float(row.get("ns") or 0) > float(base.get("ns") or 0) and float(row.get("exp_per_opp") or 0) > float(base.get("exp_per_opp") or 0)
-        lines.append("%s beats boundary-only on N/S and expectancy: %s." % (variant["sid"], "yes" if beat else "no"))
-    lines.append("Delayed-entry and time controls are a separate screen and are not combined here.")
+        beat_base = float(row.get("ns") or 0) > float(base.get("ns") or 0) and float(row.get("exp_per_opp") or 0) > float(base.get("exp_per_opp") or 0)
+        beat_delay = float(row.get("ns") or 0) > float(delay.get("ns") or 0) and float(row.get("exp_per_opp") or 0) > float(delay.get("exp_per_opp") or 0)
+        lines.append("%s beats boundary-only on N/S and expectancy: %s." % (variant["sid"], "yes" if beat_base else "no"))
+        lines.append("%s beats the 10%% delayed entry on N/S and expectancy: %s." % (variant["sid"], "yes" if beat_delay else "no"))
     lines.extend(
         [
             "",
@@ -121,7 +129,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         instrument="NAS100",
         hub_path=str(HUB),
         dsr_trial_id=DSR_ID,
-        notes="risk-neutral 60% stop scale-in, reentry off",
+        notes="60% stop scale-in sweep with 10% delayed-entry control",
     )
     try:
         payloads = [_payload(variant) for variant in VARIANTS]
@@ -146,15 +154,22 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             stress_dd_usd=float(best.get("stress_dd_usd") or 0),
             ns=float(best.get("ns") or 0),
             trades=int(best.get("trades") or 0),
-            notes="NAS100 4h P75 60% stop risk-neutral scale-in",
+            notes="NAS100 4h P75 60% stop scale-in sweep with 10% delay control",
         )
+        path = REPO / "data" / "validation" / "dsr_trial_ledger.csv"
+        lines = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith(DSR_ID + ",") and line.endswith("peek_pending"):
+                line = line[: line.rfind("peek_pending")] + "peek_complete"
+            lines.append(line)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         if args.email:
-            send_email(subject="potions: NAS100 4h P75 60% stop scale-in screen", body=report)
+            send_email(subject="potions: NAS100 4h P75 60% stop scale-in sweep", body=report)
         print(report, flush=True)
     except Exception:
         fail_run(ledger_id, notes=traceback.format_exc()[-2000:])
         if args.email:
-            send_email(subject="potions: NAS100 4h P75 60% stop scale-in crashed", body=traceback.format_exc()[-2500:])
+            send_email(subject="potions: NAS100 4h P75 60% stop scale-in sweep crashed", body=traceback.format_exc()[-2500:])
         raise
 
 
