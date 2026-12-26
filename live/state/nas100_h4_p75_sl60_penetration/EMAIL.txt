@@ -1,0 +1,25 @@
+NAS100 4-hour P75 60% stop penetration profile
+
+Research only. Hub: /home/tester/hsm/potions/live/state/nas100_h4_p75_sl60_penetration
+First and second attempts are separate. The stop is 60% of the range from the broken boundary.
+Full-range conditional rates are not reused.
+
+first attempts: 94 opportunities, 87 filled. Path terminals from the arm: target 46, 60% stop 40, new range 8.
+second attempts: 17 opportunities, 17 filled. Path terminals from the arm: target 7, 60% stop 9, new range 1.
+
+Attempt | Depth | Reached | Conditional N | Target | Stop | Target rate | Post-entry reached
+first | 10% | 72 | 66 | 26 | 40 | 39% | 77/87
+first | 20% | 64 | 59 | 19 | 40 | 32% | 69/87
+first | 30% | 59 | 54 | 14 | 40 | 26% | 63/87
+first | 40% | 51 | 48 | 8 | 40 | 17% | 55/87
+first | 50% | 43 | 43 | 3 | 40 | 7% | 49/87
+first | 60% | 40 | 0 | 0 | 0 |  | 46/87
+second | 10% | 15 | 15 | 6 | 9 | 40% | 15/17
+second | 20% | 11 | 11 | 2 | 9 | 18% | 11/17
+second | 30% | 10 | 10 | 1 | 9 | 10% | 10/17
+second | 40% | 9 | 8 | 0 | 8 | 0% | 9/17
+second | 50% | 9 | 8 | 0 | 8 | 0% | 9/17
+second | 60% | 9 | 0 | 0 | 0 |  | 9/17
+
+2024+ refresh is selection-conditioned.
+DSR TRL-NAS100-H4P75-SL60-PENETRATION-20261226

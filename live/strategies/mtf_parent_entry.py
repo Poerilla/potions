@@ -78,6 +78,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "delay_minutes": 0,
             "risk_budget_units": 0,
             "max_qty": 20,
+            "scale_adds": "",
+            "scale_budget_units": 0,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -115,6 +117,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._reentry_after_ts = ""
         self._arm_ts = ""
         self._delay_closed = False
+        self._adds_done: List[float] = []
+        self._entry_fill_ts = ""
         self._cache = None
         cache_path = str(self.config.get("pattern_cache") or "")
         pattern_id = str(self.config.get("pattern_id") or "")
@@ -299,6 +303,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._reentry_after_ts = ""
             self._arm_ts = ""
             self._delay_closed = False
+            self._adds_done = []
+            self._entry_fill_ts = ""
             self._rng_lo = completed.get("rng_lo")
             self._rng_hi = completed.get("rng_hi")
             self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
@@ -309,6 +315,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._rng_hi = completed.get("rng_hi")
 
         if context.position_quantity != 0:
+            if str(self.config.get("scale_adds") or ""):
+                return self._maybe_scale_add(bar, context)
             return StrategyActions.empty()
 
         cap = int(self.config.get("max_trades_per_range") or 0)
@@ -630,6 +638,9 @@ class MtfParentEntryStrategy(StrategyPlugin):
         if abs(expected_px - stop_px) < float(self.config.get("min_stop_ticks") or 2) * tick:
             self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="stop_too_small")
             return StrategyActions.empty()
+        if self._entry_qty(expected_px) <= 0:
+            self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="zero_scale_qty")
+            return StrategyActions.empty()
         trade_id = self._opp_id
         self.state["pending_stop"] = stop_px
         self.state["pending_target"] = target_px
@@ -647,7 +658,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             account_mode=self.instance.account_mode,
             side=order_side,
             order_type=order_type,
-            quantity=int(self.config.get("qty") or 1),
+            quantity=self._entry_qty(expected_px),
             reason="entry",
             requires_verification=False,
             bracket_role="entry",
@@ -707,6 +718,57 @@ class MtfParentEntryStrategy(StrategyPlugin):
         return stop, target
 
     def on_fill(self, fill, context: StrategyContext) -> StrategyActions:
+        if fill.reason == "add":
+            stop_px = float(self.state.get("pending_stop") or 0.0)
+            target_px = float(self.state.get("pending_target") or 0.0)
+            side = str(self.state.get("pending_side") or fill.side)
+            exit_side = "sell" if side == "buy" else "buy"
+            qty = abs(int(context.position_quantity))
+            trade_id = str(fill.trade_id)
+            cancels = [
+                CancelIntent(self.instance.strategy_id, order.broker_order_id, "scale_replace")
+                for order in context.strategy_open_orders
+                if order.trade_id == trade_id and order.reduce_only
+            ]
+            self._log(event="add", opp_id=self._opp_id, ts=fill.ts, price=fill.price, stop=stop_px, target=target_px, reason="filled")
+            if qty <= 0:
+                return StrategyActions([], cancels, [], [], [])
+            oco = "%s_x_%s" % (trade_id, fill.ts)
+            orders = [
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=exit_side,
+                    order_type="stop",
+                    quantity=qty,
+                    stop_price=stop_px,
+                    reason="sl",
+                    requires_verification=False,
+                    reduce_only=True,
+                    bracket_role="stop",
+                    oco_group=oco,
+                    live_after_ts=fill.ts,
+                ),
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=exit_side,
+                    order_type="limit",
+                    quantity=qty,
+                    limit_price=target_px,
+                    reason="tp",
+                    requires_verification=False,
+                    reduce_only=True,
+                    bracket_role="target",
+                    oco_group=oco,
+                    live_after_ts=fill.ts,
+                ),
+            ]
+            return StrategyActions(orders, cancels, [], [], [])
         if fill.reason != "entry":
             if context.position_quantity == 0:
                 self._trades_this_range += 1
@@ -727,6 +789,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
         side = str(self.state.get("pending_side") or fill.side)
         exit_side = "sell" if side == "buy" else "buy"
         qty = abs(int(fill.quantity))
+        self._entry_fill_ts = str(fill.ts)
         self._log(event="entry", opp_id=self._opp_id, ts=fill.ts, price=fill.price, stop=stop_px, target=target_px, reason="filled")
         oco = f"{fill.trade_id}_x"
         orders = [
@@ -764,6 +827,84 @@ class MtfParentEntryStrategy(StrategyPlugin):
             ),
         ]
         return StrategyActions(orders, [], [], [], [])
+
+    def _scale_levels(self) -> List[float]:
+        raw = str(self.config.get("scale_adds") or "")
+        return [float(part) for part in raw.split(",") if part.strip()]
+
+    def _stop_price(self) -> float:
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        stop_frac = float(self.config.get("stop_frac") or 1.0)
+        if self._opp_side == "long":
+            return float(self._rng_hi) - stop_frac * width
+        return float(self._rng_lo) + stop_frac * width
+
+    def _entry_qty(self, entry_px: float) -> int:
+        levels = self._scale_levels()
+        budget_units = float(self.config.get("scale_budget_units") or 0)
+        if budget_units <= 0 or self._rng_hi is None or self._rng_lo is None:
+            return int(self.config.get("qty") or 1)
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        stop_frac = float(self.config.get("stop_frac") or 1.0)
+        budget = budget_units * stop_frac * width
+        leg_budget = budget / float(1 + len(levels))
+        stop_dist = abs(float(entry_px) - self._stop_price())
+        if stop_dist <= 0:
+            return 0
+        qty = int(round(leg_budget / stop_dist))
+        return max(1, min(qty, int(self.config.get("max_qty") or 20)))
+
+    def _maybe_scale_add(self, bar: Bar, context: StrategyContext) -> StrategyActions:
+        levels = self._scale_levels()
+        pending = [depth for depth in levels if depth not in self._adds_done]
+        if not pending or not self._entry_fill_ts or pd.Timestamp(bar.ts) <= pd.Timestamp(self._entry_fill_ts):
+            return StrategyActions.empty()
+        if any(not order.reduce_only for order in context.strategy_open_orders):
+            return StrategyActions.empty()
+        side = self._opp_side
+        stop = float(self.state.get("pending_stop") or self._stop_price())
+        target = float(self.state.get("pending_target") or self._orig_target)
+        hit_stop = float(bar.low) <= stop if side == "long" else float(bar.high) >= stop
+        hit_target = float(bar.high) >= target if side == "long" else float(bar.low) <= target
+        if hit_stop or hit_target:
+            return StrategyActions.empty()
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        if width <= 0:
+            return StrategyActions.empty()
+        if side == "long":
+            pen = max(0.0, float(self._rng_hi) - float(bar.low))
+        else:
+            pen = max(0.0, float(bar.high) - float(self._rng_lo))
+        depth = pending[0]
+        if (pen / width) + 1e-12 < depth:
+            return StrategyActions.empty()
+        expected_px = float(bar.close)
+        stop_dist = abs(expected_px - stop)
+        budget_units = float(self.config.get("scale_budget_units") or 0)
+        stop_frac = float(self.config.get("stop_frac") or 1.0)
+        leg_budget = (budget_units * stop_frac * width) / float(1 + len(levels))
+        if stop_dist <= 0 or leg_budget <= 0:
+            return StrategyActions.empty()
+        qty = max(1, min(int(round(leg_budget / stop_dist)), int(self.config.get("max_qty") or 20)))
+        if abs(int(context.position_quantity)) + qty > int(self.config.get("max_qty") or 20) * (1 + len(levels)):
+            return StrategyActions.empty()
+        self._adds_done.append(depth)
+        order_side = "buy" if side == "long" else "sell"
+        order = OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=str(self.state.get("active_trade_id") or self._opp_id),
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=order_side,
+            order_type="market",
+            quantity=qty,
+            reason="add",
+            requires_verification=False,
+            bracket_role="entry",
+            live_after_ts=bar.ts,
+        )
+        self._log(event="submit", opp_id=self._opp_id, side=side, ts=bar.ts, price=expected_px, stop=stop, target=target, reason="add_%.2f_qty_%d" % (depth, qty))
+        return StrategyActions([order], [], [], [], [])
 
     def _market_close(self, trade_id: str, qty: int, ts: str, reason: str, side: str) -> OrderIntent:
         return OrderIntent.create(

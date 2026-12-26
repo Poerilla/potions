@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 60% stop attempts split
+
+- First attempts and second attempts are profiled separately on the 60% stop book. A 10% retrace leaves a 39% first-attempt target rate and a 40% second-attempt target rate. Hub `live/state/nas100_h4_p75_sl60_penetration/`. Ledger `brl_fcdb92011e83`.
+- Risk-neutral scale-in is queued behind the delayed-entry screen: boundary only, 10% add, 20% add, and 10% plus 20% adds. Reentry stays off. Hub `live/state/nas100_h4_p75_sl60_scalein/`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 penetration profile and delayed-entry screen
 
 - Conditional profile on 92 parent breakouts: 10% retrace still has a 52% target-before-stop rate, close to the 55% unconditional rate. From 20% the conditional rate falls. Hub `live/state/nas100_h4_p75_penetration_profile/`. Ledger `brl_0baef4ca8fd6`.
