@@ -2,12 +2,14 @@
 
 Research only. Both comparison books use a 60% stop.
 
-  python -m live.nas100_h4_p75_target_cancel --email --workers 1
+  python -m live.nas100_h4_p75_target_cancel --stage oco --email
+  python -m live.nas100_h4_p75_target_cancel --stage cancel --email
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import traceback
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
@@ -78,6 +80,15 @@ def _payload(variant: Dict) -> Dict:
     }
 
 
+def _load_rows() -> List[Dict]:
+    rows = []
+    for variant in VARIANTS:
+        path = HUB / "states" / variant["sid"] / "metrics.json"
+        if path.exists():
+            rows.append(json.loads(path.read_text(encoding="utf-8")))
+    return rows
+
+
 def write_report(rows: List[Dict]) -> str:
     by_id = {row["strategy_id"]: row for row in rows}
     lines = [
@@ -89,6 +100,8 @@ def write_report(rows: List[Dict]) -> str:
         "Book | Trades | Net | Stress | N/S | Exp/opp | Refresh | Causality",
     ]
     for variant in VARIANTS:
+        if variant["sid"] not in by_id:
+            continue
         row = by_id[variant["sid"]]
         lines.append(
             "%s | %s | $%.1f | $%.1f | %.2f | $%.2f | $%.1f | %s"
@@ -103,12 +116,12 @@ def write_report(rows: List[Dict]) -> str:
                 row.get("causality_violations"),
             )
         )
-    base = by_id["nas100_h4p75_sl60_re2_baseline"]
-    cancel = by_id["nas100_h4p75_sl60_re2_target_cancel"]
-    oco = by_id["nas100_h4p75_sl60_oco_breakout"]
-    lines.extend(
-        [
-            "",
+    base = by_id.get("nas100_h4p75_sl60_re2_baseline")
+    cancel = by_id.get("nas100_h4p75_sl60_re2_target_cancel")
+    oco = by_id.get("nas100_h4p75_sl60_oco_breakout")
+    lines.append("")
+    if cancel and base:
+        lines.append(
             "Target-cancel versus baseline: net $%.1f versus $%.1f, stress $%.1f versus $%.1f, N/S %.2f versus %.2f."
             % (
                 float(cancel.get("net_usd") or 0),
@@ -117,7 +130,10 @@ def write_report(rows: List[Dict]) -> str:
                 float(base.get("stress_dd_usd") or 0),
                 float(cancel.get("ns") or 0),
                 float(base.get("ns") or 0),
-            ),
+            )
+        )
+    if oco and base:
+        lines.append(
             "Breakout OCO versus baseline: net $%.1f versus $%.1f, stress $%.1f versus $%.1f, N/S %.2f versus %.2f."
             % (
                 float(oco.get("net_usd") or 0),
@@ -126,7 +142,10 @@ def write_report(rows: List[Dict]) -> str:
                 float(base.get("stress_dd_usd") or 0),
                 float(oco.get("ns") or 0),
                 float(base.get("ns") or 0),
-            ),
+            )
+        )
+    lines.extend(
+        [
             "2024+ refresh is selection-conditioned.",
             "Stance: RESEARCH ONLY.",
             "DSR %s" % DSR_ID,
@@ -142,37 +161,41 @@ def write_report(rows: List[Dict]) -> str:
 def main(argv: Optional[Sequence[str]] = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--email", action="store_true")
+    parser.add_argument("--stage", choices=["oco", "cancel", "all"], default="all")
     args = parser.parse_args(argv)
     HUB.mkdir(parents=True, exist_ok=True)
+    if args.stage == "oco":
+        chosen = [variant for variant in VARIANTS if variant["sid"] != "nas100_h4p75_sl60_re2_target_cancel"]
+    elif args.stage == "cancel":
+        chosen = [variant for variant in VARIANTS if variant["sid"] == "nas100_h4p75_sl60_re2_target_cancel"]
+    else:
+        chosen = list(VARIANTS)
     try:
-        rows = []
-        for variant in VARIANTS:
+        for variant in chosen:
             row = _run_m1_config(_payload(variant))
-            rows.append(row)
             print("done", row.get("strategy_id"), row.get("trades"), row.get("net_usd"), row.get("stress_dd_usd"), row.get("ns"), flush=True)
+        rows = _load_rows()
         report = write_report(rows)
-        best = max(rows, key=lambda row: float(row.get("ns") or 0))
-        complete_run(
-            LEDGER_ID,
-            net_usd=float(best.get("net_usd") or 0),
-            stress_dd_usd=float(best.get("stress_dd_usd") or 0),
-            ns=float(best.get("ns") or 0),
-            trades=int(best.get("trades") or 0),
-            notes="target-cancel reclaim versus breakout OCO, 60% stop",
-        )
-        path = REPO / "data" / "validation" / "dsr_trial_ledger.csv"
-        text = path.read_text(encoding="utf-8").replace(
-            DSR_ID + ",",
-            DSR_ID + ",",
-        )
-        lines = []
-        for line in text.splitlines():
-            if line.startswith(DSR_ID + ",") and line.endswith("peek_pending"):
-                line = line[: line.rfind("peek_pending")] + "peek_complete"
-            lines.append(line)
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if args.stage != "oco":
+            best = max(rows, key=lambda row: float(row.get("ns") or 0))
+            complete_run(
+                LEDGER_ID,
+                net_usd=float(best.get("net_usd") or 0),
+                stress_dd_usd=float(best.get("stress_dd_usd") or 0),
+                ns=float(best.get("ns") or 0),
+                trades=int(best.get("trades") or 0),
+                notes="target-cancel reclaim versus breakout OCO, 60% stop",
+            )
+            path = REPO / "data" / "validation" / "dsr_trial_ledger.csv"
+            lines = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.startswith(DSR_ID + ",") and line.endswith("peek_pending"):
+                    line = line[: line.rfind("peek_pending")] + "peek_complete"
+                lines.append(line)
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         if args.email:
-            send_email(subject="potions: NAS100 4h P75 target-cancel versus breakout OCO", body=report)
+            subject = "potions: NAS100 4h P75 breakout OCO versus 60% stop reclaim" if args.stage == "oco" else "potions: NAS100 4h P75 target-cancel versus breakout OCO"
+            send_email(subject=subject, body=report)
         print(report, flush=True)
     except Exception:
         fail_run(LEDGER_ID, notes=traceback.format_exc()[-2000:])

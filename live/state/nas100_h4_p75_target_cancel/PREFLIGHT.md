@@ -15,6 +15,11 @@ Research only. No live, demo, daemon, or funding changes.
 - Fills still require a later bar after `live_after_ts`.
 - Quantity is 1, matching the banked book.
 
+## Order
+
+1. After the delayed-entry screen, replay the banked 60% stop reclaim book and the breakout OCO book.
+2. After that comparison, replay the same 60% stop reclaim book with the first-entry target cancel.
+
 ## Comparison
 
 - Primary: net, stress drawdown, and N/S versus the baseline.
