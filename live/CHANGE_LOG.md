@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-25 — NAS100 4-hour P75 boundary reclaim
+
+- Added research `parent=h4_p75` on `mtf_parent_entry`. Buckets follow the banked NAS100 4-hour grid and are known only at completion.
+- Engine replay: boundary reclaim 86 / $3,908 / N/S 2.41 versus minute E0 88 / $4,216 / N/S 2.03. Boundary reclaim does not beat E0 on opportunity expectancy. Baseline retain.
+- Charted all 86 fills and emailed them. Hub `live/state/nas100_h4_p75_boundary_reclaim/`. Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — MTF daily P75 CFD start
 
 - Started the remaining daily P75 family on the index CFDs NAS100, SPX500, and US30.

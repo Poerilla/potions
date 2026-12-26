@@ -1,0 +1,9 @@
+{
+  "family": "nas100_h4_p75_boundary_reclaim",
+  "parent": "h4_p75",
+  "book": "S_0_1_0 both cap1",
+  "strategy": "boundary_reclaim E1/R0",
+  "baseline": "minute E0",
+  "dsr": "TRL-NAS100-H4P75-BOUNDARY-20261226",
+  "preflight": "/home/tester/hsm/potions/live/state/nas100_h4_p75_boundary_reclaim/PREFLIGHT.md"
+}

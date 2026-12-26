@@ -2,7 +2,9 @@
 
 Hourly P75 parent is rebuilt from completed execution bars. Optional
 ``parent=daily_p75`` rebuilds NY-calendar daily bars from the same M1 tape
-and completes a day at 23:59 NY or on the next calendar-date jump. Pattern
+and completes a day at 23:59 NY or on the next calendar-date jump. Optional
+``parent=h4_p75`` rebuilds the banked NAS100 4-hour grid, starts at 01/05/09/13/17/21 UTC,
+and completes a bucket at its last minute or on the next bucket jump. Pattern
 events are read from a precomputed causal cache aligned to the same tape.
 Fills occur only after ``live_after_ts``. Research only; not wired to demos.
 """
@@ -155,6 +157,16 @@ class MtfParentEntryStrategy(StrategyPlugin):
     def _parent_bucket(self, ts: pd.Timestamp) -> Tuple[Any, bool]:
         if self._parent == "daily_p75":
             return ts.normalize(), bool(ts.hour == 23 and ts.minute == 59)
+        if self._parent == "h4_p75":
+            utc = ts.tz_convert("UTC")
+            hour = int(utc.hour)
+            if hour == 0:
+                start = utc.normalize() - pd.Timedelta(days=1) + pd.Timedelta(hours=21)
+            else:
+                start_hour = ((hour - 1) // 4) * 4 + 1
+                start = utc.normalize() + pd.Timedelta(hours=int(start_hour))
+            done = utc.floor("min") == start + pd.Timedelta(hours=3, minutes=59)
+            return start, bool(done)
         return ts.floor("h"), bool(ts.minute == 59)
 
     def _lag_ma_n(self) -> int:
@@ -321,7 +333,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
                         risk_model=self.config.get("risk_model"),
                         stop=self._orig_stop,
                         target=self._orig_target,
-                        reason="d1_breakout" if self._parent == "daily_p75" else "h1_breakout",
+                        reason={"daily_p75": "d1_breakout", "h4_p75": "h4_breakout"}.get(self._parent, "h1_breakout"),
                     )
                     if str(self.config.get("entry_model")) == "E0":
                         return self._submit_e0(bar, context, cancels)
