@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — CFD daily P75 H1-window rerun queued
+
+- Short lookback catalog rows now have an H1-window cache. Period counts stay the Pass-1 counts. The event is known when the H1 bar completes and fills on a later M1 bar.
+- The Engine comparison waits for the current CFD daily driver, then reruns NAS100, SPX500, and US30 against the banked M1 books. Hub `live/state/mtf_entry_research/daily_p75/cfd_h1_windows/`. Ledger `brl_519af4564d8f`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 reclaim charts and winner MAE
 
 - Charted and emailed all 104 fills of the 60% stop plus second-reclaim book. Hub `live/state/nas100_h4_p75_boundary_reclaim_stops/`.

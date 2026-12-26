@@ -41,7 +41,10 @@ H1 EMA 100/200/300 lag rows are negative. Stance: RESEARCH CANDIDATE only.
 
 Current job: Daily P75 on index CFDs, with longer EMA/MA periods.
 `python -m live.mtf_entry_research --pilot cfd_daily_p75 --email --workers 2 --screen e1r0`.
-Hub: `live/state/mtf_entry_research/daily_p75/cfd/`. Remaining after CFD daily:
+Hub: `live/state/mtf_entry_research/daily_p75/cfd/`.
+Queued after that job: the short lookback rows recomputed on completed H1 windows, compared with the banked M1 books.
+Hub: `live/state/mtf_entry_research/daily_p75/cfd_h1_windows/`.
+Remaining after CFD daily:
 other daily P75 instruments, hourly P75 remaining instruments, yearly ORB,
 plain V2B, filtered V2B, monthly ORB H1, monthly ORB M1 high-churn, expanded catalog.
 

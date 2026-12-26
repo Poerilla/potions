@@ -618,3 +618,5 @@ Append-only research/platform progress notes.
 
 [2026-12-26T12:47Z] NAS100 4h P75 60% stop reentry charts COMPLETE. Charted and emailed all 104 fills. Hub live/state/nas100_h4_p75_boundary_reclaim_stops/. Ledger brl_86392a42c43b.
 [2026-12-26T12:46Z] NAS100 4h P75 boundary-reclaim winner MAE COMPLETE. Full-range winners 45: median penetration 28% of range, 8 went past 60% and still won. Hub live/state/nas100_h4_p75_boundary_reclaim_mae/. Ledger brl_044f435b0185. Email sent. No live/demo/funding/config change.
+
+[2026-12-26T13:15Z] CFD daily P75 H1-window rerun QUEUED. Short lookback rows recomputed on completed H1 bars, compared with banked M1 books after the current CFD driver exits. Hub live/state/mtf_entry_research/daily_p75/cfd_h1_windows/. Ledger brl_519af4564d8f. Research only. No live/demo/funding/config change.
