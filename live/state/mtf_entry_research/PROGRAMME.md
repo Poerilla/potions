@@ -48,6 +48,8 @@ Remaining after CFD daily:
 other daily P75 instruments, hourly P75 remaining instruments, yearly ORB,
 plain V2B, filtered V2B, monthly ORB H1, monthly ORB M1 high-churn, expanded catalog.
 
+Frozen family transfer is running separately. Geometry book: 10% delayed entry with a 60% stop. Timeframe book: completed H1 EMA 400 lag. Hub: `live/state/mtf_p75_family_transfer/`.
+
 Unavailable locally and not fabricated: GC, MGC, SI, SIL, RTY, M2K, CL, MCL.
 
 2024+ refresh is selection-conditioned.

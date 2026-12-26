@@ -1,0 +1,16 @@
+{
+  "label": "10% delayed entry, 60% stop, original 1R target, one trade, reentry off, quantity 1",
+  "pattern_id": "",
+  "stop_frac": 0.6,
+  "delay_mode": "penetration",
+  "penetration_frac": 0.1,
+  "source_hub": "live/state/nas100_h4_p75_sl60_scalein",
+  "source_book": "nas100_h4p75_sl60_delay10",
+  "source_trades": 74,
+  "source_net_usd": 58572.44,
+  "source_stress_dd_usd": -11142.8,
+  "source_ns": 5.2565,
+  "source_exp_per_opp": 610.13,
+  "rejected": ["10% add", "20% add", "10% plus 20% adds", "boundary reclaim as the transfer entry"],
+  "note": "Discovery book used a risk budget. Transfer uses quantity 1 so instrument point values stay comparable on N/S."
+}

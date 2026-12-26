@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — P75 family transfer after the scale-in sweep
+
+- Scale-in sweep finished. Boundary 87 / $44,244 / N/S 3.87. The 10%, 20%, and combined adds were negative. The matched 10% delay control was 74 / $58,572 / −$11,143 / N/S 5.26.
+- Frozen transfer entry: 10% delayed entry, 60% stop, original target, quantity 1. Second family: completed H1 EMA 400 lag. Grid is nine instruments and hourly, 4-hour, and daily P75 parents. Hub `live/state/mtf_p75_family_transfer/`. Ledger `brl_f600e77a3aba`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 60% stop scale-in sweep
 
 - Started the frozen scale-in sweep on the 60% stop book, reentry off: boundary only, 10% add, 20% add, and 10% plus 20% adds.

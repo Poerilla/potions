@@ -1,5 +1,8 @@
 # MNQ ORB — Strategy tracker (research notes)
 
+> **2026-12-26 — NAS100 4-hour P75 scale-in sweep and family freeze.**
+> Research only. Reentry off, 60% stop, matched risk budget. Boundary **87 / $44,244 / −$11,431 / N/S 3.87**. 10% add **N/S −0.46**, 20% add **N/S −0.64**, 10% plus 20% adds **N/S −0.40**. Matched 10% delayed entry **74 / $58,572 / −$11,143 / N/S 5.26**, expectancy **$610.13**, refresh **$49,874**, 0 causality violations. **Freeze the 10% delayed entry for transfer. Do not transfer the adds.** Transfer of that geometry book and a frozen H1 EMA 400 lag is running across instruments and parents. Hub: [`../../live/state/nas100_h4_p75_sl60_scalein/SUMMARY.md`](../../live/state/nas100_h4_p75_sl60_scalein/SUMMARY.md). Ledger `brl_f339d4d29872`. Transfer ledger `brl_f600e77a3aba`.
+
 > **2026-12-26 — NAS100 4-hour P75 delayed-entry screen.**
 > Research only. Reentry off, original stop, risk budget 10 units times range width. Immediate E0 **88 / $42,161 / −$20,784 / N/S 2.03**. 10% delay **73 / $51,664 / −$18,278 / N/S 2.83**, expectancy **$543.83**, and it beat the 832-minute control **88 / $28,700 / N/S 1.42**. 20% delay **65 / $25,631 / N/S 1.08** did not beat its 1052-minute control **87 / $37,597 / N/S 1.76**. **Research only. Unpromoted.** The 60% stop scale-in sweep now uses a matched 10% delayed entry as its price control. Hub: [`../../live/state/nas100_h4_p75_delayed_entry/SUMMARY.md`](../../live/state/nas100_h4_p75_delayed_entry/SUMMARY.md). Ledger `brl_d9e0f9dfd260`.
 
