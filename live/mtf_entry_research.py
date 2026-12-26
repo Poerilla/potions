@@ -384,7 +384,7 @@ def _run_m1_config(payload: Dict) -> Dict:
         account_mode="paper",
         enabled=True,
         timeframes="1m",
-        max_contracts=1,
+        max_contracts=int(payload.get("max_contracts") or 1),
         max_open_orders=16,
         config_json=json.dumps(payload["config"], sort_keys=True),
     )

@@ -1,5 +1,12 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 penetration profile and delayed-entry screen
+
+- Conditional profile on 92 parent breakouts: 10% retrace still has a 52% target-before-stop rate, close to the 55% unconditional rate. From 20% the conditional rate falls. Hub `live/state/nas100_h4_p75_penetration_profile/`. Ledger `brl_0baef4ca8fd6`.
+- Frozen delayed-entry screen, reentry off, risk budget 10 units times range width: immediate E0, 10% delay, 832-minute control, 20% delay, 1052-minute control. Scale-in waits for that control comparison. Hub `live/state/nas100_h4_p75_delayed_entry/`.
+- H1 lookback opportunities have not dried up on NAS100 daily P75: median window capture is 13.5 of 17 arms. M15 stays the fallback if the H1 Engine books later miss that half-opportunity line.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — CFD daily P75 H1-window rerun queued
 
 - Short lookback catalog rows now have an H1-window cache. Period counts stay the Pass-1 counts. The event is known when the H1 bar completes and fills on a later M1 bar.

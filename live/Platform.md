@@ -106,6 +106,8 @@ Plugins implement bar-close callbacks and emit `OrderIntent` objects (side, type
 
 **`mtf_parent_entry` H1 lookback windows (2026-12-26):** research reruns can compute a Pass-1 lookback on completed H1 bars and stamp that event on the M1 bar that completes the hour. The hour is known at its :59 bar or on the next hour jump. Fills still require a later bar after `live_after_ts`.
 
+**`mtf_parent_entry` delayed entry (2026-12-26):** optional research `delay_mode=penetration` waits for a later bar to retrace a frozen fraction of the P75 range, and `delay_mode=time` waits a frozen number of minutes. Either wait ends with no entry if the original stop or target prints first. The confirming bar sets `live_after_ts`, and the fill must be on a later bar. Optional `risk_budget_units` resizes quantity so stop distance uses that budget.
+
 **`mtf_parent_entry` stop fraction and stop reentry (2026-12-25):** optional research `stop_frac` places an R0 stop that fraction of the P75 range in from the broken boundary, while the original 1R target stays fixed. Optional `reentry_after_stop` allows one later same-side boundary reclaim after a stop exit. Ordinary arms stay capped by `max_trades_per_range`; the stop reentry is the only extra trade. Fills still require a later bar after `live_after_ts`.
 
 **`mtf_parent_entry` longer MA catalog (2026-12-25):** research pattern ids `ema_pullback_long` (M1 EMA 100/400) and `kama_flip_long` (M1 KAMA 50) load from the same causal pattern-cache contract as the Pass-1 ids. Lag entries still use completed M1 or completed H1 closes only. Fills still require a later bar after `live_after_ts`.

@@ -1,0 +1,20 @@
+NAS100 4-hour P75 conditional penetration profile
+
+Research only. Hub: /home/tester/hsm/potions/live/state/nas100_h4_p75_penetration_profile
+Parent opportunities: 92. Walk starts on the bar after the breakout arm.
+Depth is the retracement back into the range, as a fraction of range width.
+Conditional target rate is target-before-stop after the first touch, excluding same-bar touches.
+
+Depth | Reached | Reach rate | Same bar | Conditional N | Target | Stop | Target rate | Median minutes
+10% | 71 | 77% | 0 | 71 | 33 | 30 | 52% | 832
+20% | 62 | 67% | 0 | 62 | 25 | 30 | 45% | 1052
+30% | 57 | 62% | 0 | 57 | 20 | 30 | 40% | 1151
+40% | 51 | 55% | 0 | 51 | 15 | 30 | 33% | 1326
+50% | 43 | 47% | 0 | 43 | 10 | 30 | 25% | 2013
+60% | 40 | 43% | 0 | 40 | 7 | 30 | 19% | 4811
+70% | 38 | 41% | 0 | 38 | 6 | 30 | 17% | 5639
+80% | 32 | 35% | 0 | 32 | 1 | 30 | 3% | 5941
+
+2024+ refresh is selection-conditioned.
+This profile freezes the later delayed-entry ladder. It is not an Engine result.
+DSR TRL-NAS100-H4P75-PENETRATION-20261226

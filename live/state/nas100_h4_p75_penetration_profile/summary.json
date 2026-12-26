@@ -1,0 +1,98 @@
+[
+  {
+    "depth": 0.1,
+    "opportunities": 92,
+    "reached": 71,
+    "reach_rate": 0.7717391304347826,
+    "same_bar": 0,
+    "conditional_n": 71,
+    "conditional_target": 33,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.5238095238095238,
+    "median_minutes": 832.0
+  },
+  {
+    "depth": 0.2,
+    "opportunities": 92,
+    "reached": 62,
+    "reach_rate": 0.6739130434782609,
+    "same_bar": 0,
+    "conditional_n": 62,
+    "conditional_target": 25,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.45454545454545453,
+    "median_minutes": 1052.0
+  },
+  {
+    "depth": 0.3,
+    "opportunities": 92,
+    "reached": 57,
+    "reach_rate": 0.6195652173913043,
+    "same_bar": 0,
+    "conditional_n": 57,
+    "conditional_target": 20,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.4,
+    "median_minutes": 1151.0
+  },
+  {
+    "depth": 0.4,
+    "opportunities": 92,
+    "reached": 51,
+    "reach_rate": 0.5543478260869565,
+    "same_bar": 0,
+    "conditional_n": 51,
+    "conditional_target": 15,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.3333333333333333,
+    "median_minutes": 1326.0
+  },
+  {
+    "depth": 0.5,
+    "opportunities": 92,
+    "reached": 43,
+    "reach_rate": 0.4673913043478261,
+    "same_bar": 0,
+    "conditional_n": 43,
+    "conditional_target": 10,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.25,
+    "median_minutes": 2013.0
+  },
+  {
+    "depth": 0.6,
+    "opportunities": 92,
+    "reached": 40,
+    "reach_rate": 0.43478260869565216,
+    "same_bar": 0,
+    "conditional_n": 40,
+    "conditional_target": 7,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.1891891891891892,
+    "median_minutes": 4811.0
+  },
+  {
+    "depth": 0.7,
+    "opportunities": 92,
+    "reached": 38,
+    "reach_rate": 0.41304347826086957,
+    "same_bar": 0,
+    "conditional_n": 38,
+    "conditional_target": 6,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.16666666666666666,
+    "median_minutes": 5639.0
+  },
+  {
+    "depth": 0.8,
+    "opportunities": 92,
+    "reached": 32,
+    "reach_rate": 0.34782608695652173,
+    "same_bar": 0,
+    "conditional_n": 32,
+    "conditional_target": 1,
+    "conditional_stop": 30,
+    "conditional_target_rate": 0.03225806451612903,
+    "median_minutes": 5941.0
+  }
+]

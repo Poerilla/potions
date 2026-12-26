@@ -73,6 +73,11 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "h1_ema_n": 100,
             "stop_frac": 1.0,
             "reentry_after_stop": False,
+            "delay_mode": "",
+            "penetration_frac": 0.0,
+            "delay_minutes": 0,
+            "risk_budget_units": 0,
+            "max_qty": 20,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -108,6 +113,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._lag_wait_closed = False
         self._reentry_ready = False
         self._reentry_after_ts = ""
+        self._arm_ts = ""
+        self._delay_closed = False
         self._cache = None
         cache_path = str(self.config.get("pattern_cache") or "")
         pattern_id = str(self.config.get("pattern_id") or "")
@@ -290,6 +297,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._lag_wait_closed = False
             self._reentry_ready = False
             self._reentry_after_ts = ""
+            self._arm_ts = ""
+            self._delay_closed = False
             self._rng_lo = completed.get("rng_lo")
             self._rng_hi = completed.get("rng_hi")
             self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
@@ -328,6 +337,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
                         self._orig_stop = float(self._rng_hi)
                         self._orig_target = float(self._rng_lo) - width
                     self._lag_wait_closed = False
+                    self._arm_ts = str(bar.ts)
+                    self._delay_closed = False
                     self._log(
                         event="arm",
                         opp_id=self._opp_id,
@@ -373,6 +384,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             return StrategyActions.empty()
         if working is not None:
             return StrategyActions.empty()
+        if str(self.config.get("delay_mode") or ""):
+            return self._maybe_delay_entry(bar, context)
         return self._maybe_pattern_entry(bar, context)
 
     def _submit_e0(self, bar: Bar, context: StrategyContext, cancels: List[CancelIntent]) -> StrategyActions:
@@ -403,6 +416,102 @@ class MtfParentEntryStrategy(StrategyPlugin):
         )
         self._log(event="submit", opp_id=self._opp_id, side=self._opp_side, ts=bar.ts, price=limit_px, stop=stop_px, target=target_px, reason="e0_limit", entry_model="E0", risk_model=self.config.get("risk_model"))
         return StrategyActions([order], cancels, [], [], [])
+
+    def _sized_qty(self, entry_px: float) -> int:
+        budget = float(self.config.get("risk_budget_units") or 0)
+        base = int(self.config.get("qty") or 1)
+        if budget <= 0 or self._rng_hi is None or self._rng_lo is None or self._orig_stop is None:
+            return base
+        width = abs(float(self._rng_hi) - float(self._rng_lo))
+        stop_dist = abs(float(entry_px) - float(self._orig_stop))
+        if width <= 0 or stop_dist <= 0:
+            return 0
+        qty = int(round(budget * width / stop_dist))
+        cap = int(self.config.get("max_qty") or 20)
+        return max(1, min(qty, cap))
+
+    def _maybe_delay_entry(self, bar: Bar, context: StrategyContext) -> StrategyActions:
+        if self._delay_closed or not self._arm_ts:
+            return StrategyActions.empty()
+        if pd.Timestamp(bar.ts) <= pd.Timestamp(self._arm_ts):
+            return StrategyActions.empty()
+        side = self._opp_side
+        stop = float(self._orig_stop)
+        target = float(self._orig_target)
+        hit_stop = float(bar.low) <= stop if side == "long" else float(bar.high) >= stop
+        hit_target = float(bar.high) >= target if side == "long" else float(bar.low) <= target
+        if hit_stop or hit_target:
+            self._delay_closed = True
+            self._log(
+                event="skip",
+                opp_id=self._opp_id,
+                side=side,
+                ts=bar.ts,
+                reason="stop_before_entry" if hit_stop else "target_before_entry",
+            )
+            return StrategyActions.empty()
+        mode = str(self.config.get("delay_mode") or "")
+        ready = False
+        if mode == "penetration":
+            width = abs(float(self._rng_hi) - float(self._rng_lo))
+            if width <= 0:
+                return StrategyActions.empty()
+            if side == "long":
+                pen = max(0.0, float(self._rng_hi) - float(bar.low))
+            else:
+                pen = max(0.0, float(bar.high) - float(self._rng_lo))
+            ready = (pen / width) + 1e-12 >= float(self.config.get("penetration_frac") or 0)
+        elif mode == "time":
+            elapsed = (pd.Timestamp(bar.ts) - pd.Timestamp(self._arm_ts)).total_seconds() / 60.0
+            ready = elapsed + 1e-9 >= float(self.config.get("delay_minutes") or 0)
+        if not ready:
+            return StrategyActions.empty()
+        expected_px = float(bar.close)
+        if side == "long" and expected_px >= target:
+            self._delay_closed = True
+            self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, reason="target_already_reached")
+            return StrategyActions.empty()
+        if side == "short" and expected_px <= target:
+            self._delay_closed = True
+            self._log(event="skip", opp_id=self._opp_id, ts=bar.ts, reason="target_already_reached")
+            return StrategyActions.empty()
+        stop_px, target_px = self._risk_prices(expected_px, None, None)
+        qty = self._sized_qty(expected_px)
+        if stop_px is None or target_px is None or qty <= 0:
+            self._log(event="reject", opp_id=self._opp_id, ts=bar.ts, reason="invalid_delay_geometry")
+            return StrategyActions.empty()
+        order_side = "buy" if side == "long" else "sell"
+        self.state["pending_stop"] = stop_px
+        self.state["pending_target"] = target_px
+        self.state["pending_side"] = order_side
+        self.state["active_trade_id"] = self._opp_id
+        order = OrderIntent.create(
+            strategy_id=self.instance.strategy_id,
+            trade_id=self._opp_id,
+            instrument=self.instance.instrument,
+            account_mode=self.instance.account_mode,
+            side=order_side,
+            order_type="market",
+            quantity=qty,
+            reason="entry",
+            requires_verification=False,
+            bracket_role="entry",
+            live_after_ts=bar.ts,
+        )
+        self._log(
+            event="submit",
+            opp_id=self._opp_id,
+            side=side,
+            ts=bar.ts,
+            pattern=mode,
+            entry_model=self.config.get("entry_model"),
+            risk_model=self.config.get("risk_model"),
+            price=expected_px,
+            stop=stop_px,
+            target=target_px,
+            reason="delay_%s_qty_%d" % (mode, qty),
+        )
+        return StrategyActions([order], [], [], [], [])
 
     def _maybe_pattern_entry(self, bar: Bar, context: StrategyContext) -> StrategyActions:
         pattern_id = str(self.config.get("pattern_id") or "")

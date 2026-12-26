@@ -24,3 +24,4 @@ Research only. No live, demo, daemon, or funding changes.
 
 - Do not start a second `live.mtf_entry_research` driver.
 - The H1 rerun waits until the current CFD daily driver finishes, so US30 M1 books exist for the comparison.
+- H1 opportunities dry up if the median lookback row takes fewer than half of that instrument's parent opportunities. If that happens, rerun the same rows on completed M15 windows. M15 is the fallback, not a second screen while H1 still fills the opportunities.
