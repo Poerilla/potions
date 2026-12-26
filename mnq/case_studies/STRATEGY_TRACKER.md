@@ -1,5 +1,8 @@
 # MNQ ORB — Strategy tracker (research notes)
 
+> **2026-12-26 — NAS100 4-hour P75 stop and reentry screen.**
+> Research only. Same NAS100 4-hour P75 `boundary_reclaim` E1 book. Baseline full-range stop, one trade: **86 / $3,908 / −$1,621 / N/S 2.41**. Stop 60% of the range, one trade: **87 / $4,492 / −$1,184 / N/S 3.79**. Stop 60% plus one same-side reclaim after a stop: **104 / $5,138 / −$1,232 / N/S 4.17**, refresh **$3,662**, 0 causality violations. Stop 50% raises N/S to **3.09** and cuts net to **$3,759**. Full-range stop plus second reclaim: **89 / $3,578 / N/S 1.98**. **Research candidate only. Unpromoted.** No demo change. Hub: [`../../live/state/nas100_h4_p75_boundary_reclaim_stops/SUMMARY.md`](../../live/state/nas100_h4_p75_boundary_reclaim_stops/SUMMARY.md). Ledger `brl_131356cc5c8f`. DSR `TRL-NAS100-H4P75-STOP-REENTRY-20261226`.
+
 > **2026-12-25 — NAS100 4-hour P75 boundary reclaim.**
 > Research only. Ran NAS100 `boundary_reclaim` E1/R0 on a 4-hour P75 parent, banked 4-hour grid, Engine+PaperBroker M1. Boundary reclaim **86 / $3,908 / −$1,621 / N/S 2.41**, opportunity expectancy **$42.02**, refresh **$3,729**, 0 causality violations. Minute E0 baseline **88 / $4,216 / −$2,078 / N/S 2.03**, opportunity expectancy **$45.83**. Boundary reclaim raises N/S and does not beat E0 on opportunity expectancy. **Baseline retain.** All 86 fills charted and emailed. No demo change. Hub: [`../../live/state/nas100_h4_p75_boundary_reclaim/SUMMARY.md`](../../live/state/nas100_h4_p75_boundary_reclaim/SUMMARY.md). Ledger `brl_f6f50ff01d77`. DSR `TRL-NAS100-H4P75-BOUNDARY-20261226`.
 

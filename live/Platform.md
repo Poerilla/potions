@@ -104,6 +104,8 @@ Plugins implement bar-close callbacks and emit `OrderIntent` objects (side, type
 
 **`mtf_parent_entry` 4-hour parent (2026-12-25):** optional research `parent=h4_p75` rebuilds the banked NAS100 4-hour grid from completed M1 bars. Buckets start at 01/05/09/13/17/21 UTC and are known at the bucket's last minute or on the next bucket jump. Fills still require a later bar after `live_after_ts`.
 
+**`mtf_parent_entry` stop fraction and stop reentry (2026-12-25):** optional research `stop_frac` places an R0 stop that fraction of the P75 range in from the broken boundary, while the original 1R target stays fixed. Optional `reentry_after_stop` allows one later same-side boundary reclaim after a stop exit. Ordinary arms stay capped by `max_trades_per_range`; the stop reentry is the only extra trade. Fills still require a later bar after `live_after_ts`.
+
 **`mtf_parent_entry` longer MA catalog (2026-12-25):** research pattern ids `ema_pullback_long` (M1 EMA 100/400) and `kama_flip_long` (M1 KAMA 50) load from the same causal pattern-cache contract as the Pass-1 ids. Lag entries still use completed M1 or completed H1 closes only. Fills still require a later bar after `live_after_ts`.
 
 **`v2b_scaleout` runner TP split (2026-08-09):** optional `targeted_runner_qty` with `runner_target_r_mult` applies the runner limit to only N of the runner block; the remainder stay EOD/BE. Used for prior-opposed `S_1_1_3_plus_1x10R` (3 EOD + 1@10R). Legacy unset `targeted_runner_qty` still targets the whole runner block.

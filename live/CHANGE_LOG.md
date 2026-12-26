@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 stop and reentry screen
+
+- Added research `stop_frac` and `reentry_after_stop` on `mtf_parent_entry`. The second reclaim is allowed only after a stop, on the same range and side, and ordinary arms stay at one trade per range.
+- Engine replay versus the full-range one-trade book 86 / $3,908 / N/S 2.41. Best variant is stop 60% plus one stop reentry: 104 / $5,138 / −$1,232 / N/S 4.17. Research candidate only. Unpromoted.
+- Hub `live/state/nas100_h4_p75_boundary_reclaim_stops/`. Ledger `brl_131356cc5c8f`. Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-25 — NAS100 4-hour P75 boundary reclaim
 
 - Added research `parent=h4_p75` on `mtf_parent_entry`. Buckets follow the banked NAS100 4-hour grid and are known only at completion.

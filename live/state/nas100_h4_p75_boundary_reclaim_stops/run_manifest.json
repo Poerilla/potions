@@ -1,0 +1,37 @@
+{
+  "family": "nas100_h4_p75_boundary_reclaim_stops",
+  "dsr": "TRL-NAS100-H4P75-STOP-REENTRY-20261226",
+  "variants": [
+    {
+      "sid": "nas100_h4p75_E1_R0_boundary_reclaim_sl50",
+      "stop_frac": 0.5,
+      "reentry": false,
+      "cap": 1
+    },
+    {
+      "sid": "nas100_h4p75_E1_R0_boundary_reclaim_sl60",
+      "stop_frac": 0.6,
+      "reentry": false,
+      "cap": 1
+    },
+    {
+      "sid": "nas100_h4p75_E1_R0_boundary_reclaim_re2",
+      "stop_frac": 1.0,
+      "reentry": true,
+      "cap": 1
+    },
+    {
+      "sid": "nas100_h4p75_E1_R0_boundary_reclaim_sl50_re2",
+      "stop_frac": 0.5,
+      "reentry": true,
+      "cap": 1
+    },
+    {
+      "sid": "nas100_h4p75_E1_R0_boundary_reclaim_sl60_re2",
+      "stop_frac": 0.6,
+      "reentry": true,
+      "cap": 1
+    }
+  ],
+  "preflight": "/home/tester/hsm/potions/live/state/nas100_h4_p75_boundary_reclaim_stops/PREFLIGHT.md"
+}

@@ -71,6 +71,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "lag_ma_kind": "ema",
             "lag_ma_n": 300,
             "h1_ema_n": 100,
+            "stop_frac": 1.0,
+            "reentry_after_stop": False,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -104,6 +106,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
         self._sma_buf: List[float] = []
         self._sma_sum = 0.0
         self._lag_wait_closed = False
+        self._reentry_ready = False
+        self._reentry_after_ts = ""
         self._cache = None
         cache_path = str(self.config.get("pattern_cache") or "")
         pattern_id = str(self.config.get("pattern_id") or "")
@@ -284,6 +288,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._orig_stop = None
             self._orig_target = None
             self._lag_wait_closed = False
+            self._reentry_ready = False
+            self._reentry_after_ts = ""
             self._rng_lo = completed.get("rng_lo")
             self._rng_hi = completed.get("rng_hi")
             self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
@@ -297,7 +303,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             return StrategyActions.empty()
 
         cap = int(self.config.get("max_trades_per_range") or 0)
-        if cap > 0 and self._trades_this_range >= cap:
+        if cap > 0 and self._trades_this_range >= cap and not self._reentry_ready:
             working = self._working_entry(context)
             if working is not None:
                 cancels.append(CancelIntent(self.instance.strategy_id, working.broker_order_id, "cap_cancel"))
@@ -348,7 +354,18 @@ class MtfParentEntryStrategy(StrategyPlugin):
                 cancels.append(CancelIntent(self.instance.strategy_id, working.broker_order_id, "opposite_break_cancel"))
                 self._log(event="cancel", opp_id=self._opp_id, range_seq=self._range_seq, side=self._opp_side, ts=bar.ts, reason="opposite_break")
                 self._opp_side = ""
+                self._reentry_ready = False
                 return StrategyActions([], cancels, [], [], [])
+
+        if self._reentry_ready and completed is not None and str(self.config.get("sides")) == "both":
+            opposite = (self._opp_side == "long" and bool(completed.get("short_bo"))) or (
+                self._opp_side == "short" and bool(completed.get("long_bo"))
+            )
+            if opposite:
+                self._log(event="cancel", opp_id=self._opp_id, range_seq=self._range_seq, side=self._opp_side, ts=bar.ts, reason="opposite_break_reentry")
+                self._opp_side = ""
+                self._reentry_ready = False
+                return StrategyActions.empty()
 
         if str(self.config.get("entry_model")) == "E0":
             return StrategyActions.empty()
@@ -451,6 +468,24 @@ class MtfParentEntryStrategy(StrategyPlugin):
                 trigger = float(block["short_trigger"][self._i])
         if not ((side == "long" and long_sig) or (side == "short" and short_sig)):
             return StrategyActions.empty()
+        if self._reentry_ready and self._reentry_after_ts and pd.Timestamp(bar.ts) <= pd.Timestamp(self._reentry_after_ts):
+            return StrategyActions.empty()
+        if self._reentry_ready:
+            self._opp_id = "r%s_%s_%s_re2" % (self._range_seq, side, bar.ts)
+            self._log(
+                event="arm",
+                opp_id=self._opp_id,
+                range_seq=self._range_seq,
+                side=side,
+                ts=bar.ts,
+                pattern=pattern_id,
+                entry_model=model,
+                risk_model=self.config.get("risk_model"),
+                stop=self._orig_stop,
+                target=self._orig_target,
+                reason="second_reclaim",
+            )
+            self._reentry_ready = False
 
         order_side = "buy" if side == "long" else "sell"
         tick = float(self.config.get("tick") or 0.05)
@@ -531,9 +566,15 @@ class MtfParentEntryStrategy(StrategyPlugin):
         orig_stop = float(self._orig_stop)
         orig_target = float(self._orig_target)
         width = abs(float(self._rng_hi) - float(self._rng_lo))
+        stop_frac = float(self.config.get("stop_frac") or 1.0)
         if risk == "R0":
             stop = orig_stop
             target = orig_target
+            if 0.0 < stop_frac < 1.0 and self._rng_hi is not None and self._rng_lo is not None:
+                if side == "long":
+                    stop = float(self._rng_hi) - stop_frac * width
+                else:
+                    stop = float(self._rng_lo) + stop_frac * width
         elif risk == "R1":
             if ltf_stop is None or not np.isfinite(ltf_stop):
                 return None, None
@@ -560,8 +601,17 @@ class MtfParentEntryStrategy(StrategyPlugin):
         if fill.reason != "entry":
             if context.position_quantity == 0:
                 self._trades_this_range += 1
-                self._opp_side = ""
                 self._log(event="exit", opp_id=self._opp_id, ts=fill.ts, price=fill.price, reason=fill.reason)
+                cap = int(self.config.get("max_trades_per_range") or 0)
+                stopped = str(fill.reason) in {"stop", "sl"}
+                allow_reentry = bool(self.config.get("reentry_after_stop")) and stopped and self._trades_this_range == 1
+                if allow_reentry and self._opp_side:
+                    self._reentry_ready = True
+                    self._reentry_after_ts = str(fill.ts)
+                else:
+                    self._opp_side = ""
+                    self._reentry_ready = False
+                    self._reentry_after_ts = ""
             return StrategyActions.empty()
         stop_px = float(self.state.get("pending_stop") or 0.0)
         target_px = float(self.state.get("pending_target") or 0.0)
