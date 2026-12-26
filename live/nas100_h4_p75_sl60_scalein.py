@@ -20,14 +20,12 @@ from .run_ledger import begin_run, complete_run, fail_run
 REPO = Path(__file__).resolve().parents[1]
 HUB = REPO / "live" / "state" / "nas100_h4_p75_sl60_scalein"
 M1_PATH = REPO / "fx" / "nas100_1m.csv"
-DSR_ID = "TRL-NAS100-H4P75-SL60-SCALEIN-20261226"
+DSR_ID = "TRL-NAS100-H4P75-SL60-ADD30-20261226"
 TICK = 0.25
 
 VARIANTS = [
-    {"sid": "nas100_h4p75_sl60_boundary", "scale_adds": ""},
-    {"sid": "nas100_h4p75_sl60_add10", "scale_adds": "0.10"},
-    {"sid": "nas100_h4p75_sl60_add20", "scale_adds": "0.20"},
-    {"sid": "nas100_h4p75_sl60_add10_20", "scale_adds": "0.10,0.20"},
+    {"sid": "nas100_h4p75_sl60_re2_boundary", "scale_adds": ""},
+    {"sid": "nas100_h4p75_sl60_re2_add30", "scale_adds": "0.30"},
 ]
 
 
@@ -55,7 +53,7 @@ def _payload(variant: Dict) -> Dict:
             "pattern_cache": "",
             "opportunity_log": str(HUB / "opps" / ("%s.csv" % sid)),
             "stop_frac": 0.60,
-            "reentry_after_stop": False,
+            "reentry_after_stop": True,
             "scale_adds": variant["scale_adds"],
             "scale_budget_units": 10,
             "max_qty": 20,
@@ -65,12 +63,12 @@ def _payload(variant: Dict) -> Dict:
 
 def write_report(rows: List[Dict], ledger_id: str) -> str:
     by_id = {row["strategy_id"]: row for row in rows}
-    base = by_id["nas100_h4p75_sl60_boundary"]
+    base = by_id["nas100_h4p75_sl60_re2_boundary"]
     lines = [
-        "NAS100 4-hour P75 60% stop risk-neutral scale-in",
+        "NAS100 4-hour P75 60% stop first-attempt 30% add",
         "",
         "Research only. Hub: %s" % HUB,
-        "Reentry off. First attempt only. Budget is 10 units times the boundary-to-stop distance.",
+        "Second attempt unchanged. Add only on the first attempt. Budget is 10 units times the boundary-to-stop distance.",
         "",
         "Book | Trades | Units | Net | Stress | N/S | Exp/opp | Refresh | Causality",
     ]
@@ -95,6 +93,7 @@ def write_report(rows: List[Dict], ledger_id: str) -> str:
         row = by_id[variant["sid"]]
         beat = float(row.get("ns") or 0) > float(base.get("ns") or 0) and float(row.get("exp_per_opp") or 0) > float(base.get("exp_per_opp") or 0)
         lines.append("%s beats boundary-only on N/S and expectancy: %s." % (variant["sid"], "yes" if beat else "no"))
+    lines.append("Delayed-entry and time controls are a separate screen and are not combined here.")
     lines.extend(
         [
             "",

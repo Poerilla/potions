@@ -857,6 +857,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
     def _maybe_scale_add(self, bar: Bar, context: StrategyContext) -> StrategyActions:
         levels = self._scale_levels()
         pending = [depth for depth in levels if depth not in self._adds_done]
+        if self._trades_this_range != 0:
+            return StrategyActions.empty()
         if not pending or not self._entry_fill_ts or pd.Timestamp(bar.ts) <= pd.Timestamp(self._entry_fill_ts):
             return StrategyActions.empty()
         if any(not order.reduce_only for order in context.strategy_open_orders):

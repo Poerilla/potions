@@ -1,0 +1,62 @@
+[
+  {
+    "attempt": "first",
+    "depth": 0.1,
+    "fills": 87,
+    "reached": 77,
+    "executable": 77,
+    "exec_target": 25,
+    "exec_stop": 46,
+    "exec_target_rate": 0.352112676056338
+  },
+  {
+    "attempt": "first",
+    "depth": 0.2,
+    "fills": 87,
+    "reached": 69,
+    "executable": 69,
+    "exec_target": 18,
+    "exec_stop": 46,
+    "exec_target_rate": 0.28125
+  },
+  {
+    "attempt": "first",
+    "depth": 0.3,
+    "fills": 87,
+    "reached": 63,
+    "executable": 63,
+    "exec_target": 13,
+    "exec_stop": 46,
+    "exec_target_rate": 0.22033898305084745
+  },
+  {
+    "attempt": "second",
+    "depth": 0.1,
+    "fills": 17,
+    "reached": 15,
+    "executable": 15,
+    "exec_target": 6,
+    "exec_stop": 9,
+    "exec_target_rate": 0.4
+  },
+  {
+    "attempt": "second",
+    "depth": 0.2,
+    "fills": 17,
+    "reached": 11,
+    "executable": 11,
+    "exec_target": 2,
+    "exec_stop": 9,
+    "exec_target_rate": 0.18181818181818182
+  },
+  {
+    "attempt": "second",
+    "depth": 0.3,
+    "fills": 17,
+    "reached": 10,
+    "executable": 10,
+    "exec_target": 1,
+    "exec_stop": 9,
+    "exec_target_rate": 0.1
+  }
+]

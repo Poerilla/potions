@@ -1,5 +1,12 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 60% stop fill profile
+
+- Reconciled first-attempt arm paths with Engine fills. Nine reclaim fills happened after the original target had already printed, and seven of those then stopped.
+- Fill-based executable 30% adds on first attempts: 63 of 87, with 13 later targets and 46 later stops. Hub `live/state/nas100_h4_p75_sl60_fill_profile/`. Ledger `brl_b51c8bba755a`.
+- The 10% and 20% add screen was held. Queued instead: first-attempt boundary entry plus a risk-neutral 30% add, second attempt unchanged.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 60% stop attempts split
 
 - First attempts and second attempts are profiled separately on the 60% stop book. A 10% retrace leaves a 39% first-attempt target rate and a 40% second-attempt target rate. Hub `live/state/nas100_h4_p75_sl60_penetration/`. Ledger `brl_fcdb92011e83`.

@@ -1,0 +1,21 @@
+NAS100 4-hour P75 60% stop fill profile
+
+Research only. Hub: /home/tester/hsm/potions/live/state/nas100_h4_p75_sl60_fill_profile
+Walk starts on the bar after the actual entry fill.
+An add is executable only if a later bar retraces the depth without printing the stop or target, and the next bar is still before the exit.
+
+first fills: 87. Exits: target 34, stop 46, close 7. Target already printed before entry: 9.
+first fills with no prior target: 78. Exits: target 33, stop 39, close 6.
+second fills: 17. Exits: target 7, stop 9, close 1. Target already printed before entry: 0.
+second fills with no prior target: 17. Exits: target 7, stop 9, close 1.
+
+Attempt | Depth | Reached | Executable adds | Later target | Later stop | Target rate
+first | 10% | 77 | 77 | 25 | 46 | 35%
+first | 20% | 69 | 69 | 18 | 46 | 28%
+first | 30% | 63 | 63 | 13 | 46 | 22%
+second | 10% | 15 | 15 | 6 | 9 | 40%
+second | 20% | 11 | 11 | 2 | 9 | 18%
+second | 30% | 10 | 10 | 1 | 9 | 10%
+
+2024+ refresh is selection-conditioned.
+DSR TRL-NAS100-H4P75-SL60-FILL-PROFILE-20261226
