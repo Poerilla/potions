@@ -80,6 +80,7 @@ class MtfParentEntryStrategy(StrategyPlugin):
             "max_qty": 20,
             "scale_adds": "",
             "scale_budget_units": 0,
+            "cancel_if_target_before_entry": False,
         }
         try:
             self.config.update(json.loads(instance.config_json or "{}"))
@@ -308,6 +309,8 @@ class MtfParentEntryStrategy(StrategyPlugin):
             self._rng_lo = completed.get("rng_lo")
             self._rng_hi = completed.get("rng_hi")
             self._log(event="new_range", range_seq=self._range_seq, ts=bar.ts, reason="new_p75_range")
+            if str(self.config.get("entry_model")) == "OCO" and self._rng_hi is not None and self._rng_lo is not None:
+                actions_orders.extend(self._oco_breakout_orders(bar))
             return StrategyActions(actions_orders, cancels, [], [], [])
 
         if completed is not None:
@@ -386,8 +389,20 @@ class MtfParentEntryStrategy(StrategyPlugin):
                 self._reentry_ready = False
                 return StrategyActions.empty()
 
+        if str(self.config.get("entry_model")) == "OCO":
+            return StrategyActions.empty()
         if str(self.config.get("entry_model")) == "E0":
             return StrategyActions.empty()
+        if self._target_cancel_due(bar):
+            cancels = [
+                CancelIntent(self.instance.strategy_id, order.broker_order_id, "target_before_entry")
+                for order in context.strategy_open_orders
+                if str(order.reason) == "entry" or str(getattr(order, "bracket_role", "")) == "entry"
+            ]
+            self._log(event="cancel", opp_id=self._opp_id, range_seq=self._range_seq, side=self._opp_side, ts=bar.ts, reason="target_before_entry")
+            self._opp_side = ""
+            self._reentry_ready = False
+            return StrategyActions([], cancels, [], [], [])
         if not self._opp_side:
             return StrategyActions.empty()
         if working is not None:
@@ -395,6 +410,45 @@ class MtfParentEntryStrategy(StrategyPlugin):
         if str(self.config.get("delay_mode") or ""):
             return self._maybe_delay_entry(bar, context)
         return self._maybe_pattern_entry(bar, context)
+
+    def _target_cancel_due(self, bar: Bar) -> bool:
+        if not bool(self.config.get("cancel_if_target_before_entry")):
+            return False
+        if not self._opp_side or self._trades_this_range != 0 or self._reentry_ready or not self._arm_ts:
+            return False
+        if self._orig_target is None:
+            return False
+        if self._opp_side == "long":
+            return float(bar.high) >= float(self._orig_target)
+        return float(bar.low) <= float(self._orig_target)
+
+    def _oco_breakout_orders(self, bar: Bar) -> List[OrderIntent]:
+        width = float(self._rng_hi) - float(self._rng_lo)
+        qty = int(self.config.get("qty") or 1)
+        group = "r%s_entry_oco" % self._range_seq
+        orders = []
+        for side, stop_price in (("buy", float(self._rng_hi)), ("sell", float(self._rng_lo))):
+            trade_id = "r%s_%s_%s" % (self._range_seq, "long" if side == "buy" else "short", bar.ts)
+            orders.append(
+                OrderIntent.create(
+                    strategy_id=self.instance.strategy_id,
+                    trade_id=trade_id,
+                    instrument=self.instance.instrument,
+                    account_mode=self.instance.account_mode,
+                    side=side,
+                    order_type="stop",
+                    quantity=qty,
+                    stop_price=stop_price,
+                    reason="entry",
+                    requires_verification=False,
+                    bracket_role="entry",
+                    oco_group=group,
+                    live_after_ts=bar.ts,
+                )
+            )
+        self._log(event="submit", range_seq=self._range_seq, ts=bar.ts, price=float(self._rng_hi), stop=float(self._rng_lo), reason="oco_breakout", entry_model="OCO")
+        _ = width
+        return orders
 
     def _submit_e0(self, bar: Bar, context: StrategyContext, cancels: List[CancelIntent]) -> StrategyActions:
         side = "buy" if self._opp_side == "long" else "sell"
@@ -718,6 +772,25 @@ class MtfParentEntryStrategy(StrategyPlugin):
         return stop, target
 
     def on_fill(self, fill, context: StrategyContext) -> StrategyActions:
+        if fill.reason == "entry" and str(self.config.get("entry_model")) == "OCO":
+            side = "long" if fill.side == "buy" else "short"
+            self._opp_side = side
+            self._opp_id = str(fill.trade_id)
+            width = abs(float(self._rng_hi) - float(self._rng_lo))
+            if side == "long":
+                self._orig_stop = float(self._rng_lo)
+                self._orig_target = float(self._rng_hi) + width
+            else:
+                self._orig_stop = float(self._rng_hi)
+                self._orig_target = float(self._rng_lo) - width
+            stop_px, target_px = self._risk_prices(float(fill.price), None, None)
+            if stop_px is None or target_px is None:
+                close_side = "sell" if fill.side == "buy" else "buy"
+                return StrategyActions([self._market_close(str(fill.trade_id), abs(int(fill.quantity)), fill.ts, "invalid_oco_geometry", close_side)], [], [], [], [])
+            self.state["pending_stop"] = stop_px
+            self.state["pending_target"] = target_px
+            self.state["pending_side"] = fill.side
+            self.state["active_trade_id"] = fill.trade_id
         if fill.reason == "add":
             stop_px = float(self.state.get("pending_stop") or 0.0)
             target_px = float(self.state.get("pending_target") or 0.0)

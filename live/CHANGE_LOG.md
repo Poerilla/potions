@@ -1,5 +1,10 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 target cancel and breakout OCO
+
+- Queued a fresh Engine replay: banked 60% stop reclaim book, the same book with a first-entry cancel after the original target prints, and a breakout OCO with the same 60% stop. Hub `live/state/nas100_h4_p75_target_cancel/`. Ledger `brl_4e92de6748ba`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 60% stop fill profile
 
 - Reconciled first-attempt arm paths with Engine fills. Nine reclaim fills happened after the original target had already printed, and seven of those then stopped.
