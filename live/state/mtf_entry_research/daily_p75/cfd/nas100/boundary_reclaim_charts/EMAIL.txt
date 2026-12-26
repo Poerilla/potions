@@ -1,0 +1,10 @@
+NAS100 daily P75 + M1 boundary reclaim trade charts
+
+Research only. Hub: /home/tester/hsm/potions/live/state/mtf_entry_research/daily_p75/cfd/nas100/boundary_reclaim_charts
+Book 16 trades, net $5823 (12 wins / 4 losses). Stress DD -$3,132. N/S 1.86.
+Parent opportunities 17; r14 short armed on 2025-03-06 and never reclaimed.
+Each chart shows the daily P75 range, the M1 boundary reclaim, fill, exit, SL and TP.
+Long reclaim: M1 low tags the P75 high and the close finishes back above it.
+Short reclaim: M1 high tags the P75 low and the close finishes back below it.
+The completed book has 16 trades, so this sample is the full book.
+When the window has more than 1,080 one-minute bars, the main panel uses coarser candles and a 1-minute inset of the reclaim.
