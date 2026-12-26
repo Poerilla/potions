@@ -1055,6 +1055,10 @@ def write_cfd_daily_reports(kas: Dict[str, Dict], results_by_symbol: Dict[str, L
 
 
 def main_cfd_daily(args: argparse.Namespace) -> None:
+    complete_path = CFD_DAILY_HUB / "RUN_COMPLETE.json"
+    if complete_path.exists() and not args.ka_only and not args.cache_only:
+        print("cfd daily P75 already complete; not rerunning or emailing", complete_path, flush=True)
+        return
     CFD_DAILY_HUB.mkdir(parents=True, exist_ok=True)
     (CFD_DAILY_HUB / "run_manifest.json").write_text(
         json.dumps(
@@ -1139,6 +1143,10 @@ def main_cfd_daily(args: argparse.Namespace) -> None:
 
 
 def main_daily(args: argparse.Namespace) -> None:
+    complete_path = DAILY_HUB / "RUN_COMPLETE.json"
+    if complete_path.exists() and not args.ka_only and not args.cache_only:
+        print("xauusd daily P75 already complete; not rerunning or emailing", complete_path, flush=True)
+        return
     DAILY_HUB.mkdir(parents=True, exist_ok=True)
     write_daily_preflight()
     update_job_ledger("running_xauusd")

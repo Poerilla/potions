@@ -634,3 +634,5 @@ Append-only research/platform progress notes.
 [2026-12-26T15:18Z] NAS100 4h P75 delayed-entry screen COMPLETE. 10% delay 73 / $51,664 / N/S 2.83 beat its time control. 20% delay did not. Started the 60% stop scale-in sweep with a matched 10% delayed-entry control. Hub live/state/nas100_h4_p75_sl60_scalein/. Ledger brl_f339d4d29872. Research only.
 
 [2026-12-26T17:01Z] NAS100 4h P75 scale-in sweep COMPLETE. Adds lost. Frozen transfer entry is the 10% delay with 60% stop: 74 / $58,572 / N/S 5.26. Started P75 family transfer across instruments and parents. Hub live/state/mtf_p75_family_transfer/. Ledger brl_f600e77a3aba. Research only.
+
+[2026-12-26T19:35Z] Stopped the 30-minute CFD daily P75 restart loop that was re-emailing the completed catalog. Completed daily pilots now exit without email. Ledger brl_2db75b9ee444.

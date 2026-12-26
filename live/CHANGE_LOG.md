@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — Stop repeated CFD daily P75 completion emails
+
+- The 30-minute monitor was relaunching the already completed CFD daily P75 pilot whenever no `live.mtf_entry_research` process was alive. Each relaunch skipped finished books and emailed the same completion report.
+- Stopped that restart loop. A completed daily pilot now exits without a new trial, ledger row, or email.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — P75 family transfer after the scale-in sweep
 
 - Scale-in sweep finished. Boundary 87 / $44,244 / N/S 3.87. The 10%, 20%, and combined adds were negative. The matched 10% delay control was 74 / $58,572 / −$11,143 / N/S 5.26.
