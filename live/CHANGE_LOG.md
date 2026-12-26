@@ -1,5 +1,11 @@
 # Live Runtime CHANGE_LOG
 
+## 2026-12-26 — NAS100 4-hour P75 split-stop deep-check and HP mill
+
+- Deep-check on the 28/60 split-stop second-reclaim book: 111 campaigns, fee-adjusted net **$9,933**, win rate **44.1%**, full initial SL **57 / 51.4%**. Weak years are 2018, 2019, and 2021. 2022, 2024, and 2025 carry the book. Top 10 winners exceed total net. Hub `live/state/nas100_h4_p75_split_stop/deep_check/`. Ledger `brl_a6b6b23ac98a`.
+- High-probability mill used completed H4, daily, and H1 EMA400 lookbacks. Six campaign-tape overlays cleared the frozen null rule. Holdout samples are thin, the death-cross holdout is one trade, and no filter or size-up is promoted. Hub `live/state/nas100_h4_p75_split_stop_ha/`. Ledger `brl_c8577ec85991`.
+- Research only. No live/demo/daemon/funding change.
+
 ## 2026-12-26 — NAS100 4-hour P75 split-stop reclaim
 
 - Two-contract boundary reclaim with one re-entry. Baseline, both contracts stopped at 60%: **104 / 208 units / $10,277 / −$2,465 / N/S 4.17**, refresh **$7,324**, 0 causality violations. Split book, one stop at 28% and one at 60%: **111 / 222 units / $10,599 / −$2,322 / N/S 4.57**, refresh **$6,702**, 0 causality violations. The split book is ahead on full-sample net and N/S. The 2024+ refresh is lower. Research only. Unpromoted. Hub `live/state/nas100_h4_p75_split_stop/`. Ledger `brl_bf5158f76193`.

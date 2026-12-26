@@ -1,5 +1,8 @@
 # MNQ ORB — Strategy tracker (research notes)
 
+> **2026-12-26 — NAS100 4-hour P75 split-stop deep-check and HP mill.**
+> Research only. Deep-check of the 28/60 split-stop second-reclaim book: **111** campaigns, fee-adjusted net **$9,933**, WR **44.1%**, full SL **51.4%**. 2018, 2019, and 2021 are negative. HP mill null passes are diagnostic only: holdout samples are thin, and no filter or size-up is promoted. Hubs: [`../../live/state/nas100_h4_p75_split_stop/deep_check/nas100_h4p75_sl28_sl60_qty2_re2/YEARLY.md`](../../live/state/nas100_h4_p75_split_stop/deep_check/nas100_h4p75_sl28_sl60_qty2_re2/YEARLY.md) and [`../../live/state/nas100_h4_p75_split_stop_ha/SUMMARY.md`](../../live/state/nas100_h4_p75_split_stop_ha/SUMMARY.md). Ledgers `brl_a6b6b23ac98a` / `brl_c8577ec85991`.
+
 > **2026-12-26 — NAS100 4-hour P75 split-stop reclaim.**
 > Research only. Two contracts on the boundary reclaim, one re-entry with the same mechanics. Both contracts stopped at 60%: **104 / $10,277 / −$2,465 / N/S 4.17**, refresh **$7,324**. One contract stopped at 28% and one at 60%: **111 / $10,599 / −$2,322 / N/S 4.57**, refresh **$6,702**, 0 causality violations. Full-sample net and N/S are higher on the split book. The 2024+ refresh is lower. **Research only. Unpromoted.** Hub: [`../../live/state/nas100_h4_p75_split_stop/SUMMARY.md`](../../live/state/nas100_h4_p75_split_stop/SUMMARY.md). Ledger `brl_bf5158f76193`.
 

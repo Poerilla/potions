@@ -1,0 +1,15 @@
+{
+  "book": "nas100_h4p75_sl28_sl60_qty2_re2",
+  "min_n": 12,
+  "holdout": "2024-01-01",
+  "catalog_tf": "1d",
+  "excluded": [
+    "cat_connors_bucket",
+    "cat_rsi2_bucket",
+    "5m SMA9/21",
+    "hourly RSI14",
+    "hourly OBV20",
+    "M1"
+  ],
+  "research_only": true
+}

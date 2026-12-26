@@ -1,0 +1,9 @@
+condition,bucket,policy,delta_ns,p_shift,p_placebo,holdout_delta_ns,decision
+Catalog Elder Impulse vs trade,impulse_opposed,filter,7.313782800109424,0.01,0.03398300849575212,-4.173315841177937,null_pass
+Day of week,Thursday,filter,6.813283203516004,0.01,0.014992503748125937,4.861506447093036,null_pass
+Catalog last candle signal vs trade,candle_opposed,filter,6.747017122497001,0.028,0.027486256871564217,2.529778683569724,null_pass
+Catalog SMA50/200 regime,death,filter,4.780582123342668,0.028,0.04597701149425287,93.54499801813874,null_pass
+Week of month,4,filter,2.706439460717495,0.064,0.09695152423788106,7.206626944982227,keep_research
+Catalog SMA50/200 regime,death,size_1.5,2.244852350652664,0.01,0.015992003998001,1.5208445414982137,null_pass
+H4 ATR14 causal quartile,atr_q4,size_1.5,2.164115439622722,0.037,0.037481259370314844,-0.2976019168281008,null_pass
+Catalog Elder Impulse vs trade,impulse_opposed,size_1.5,1.9936023903591549,0.055,0.079960019990005,0.23507153827433935,keep_research
